@@ -141,6 +141,12 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Security
 
+- **One private reporting channel on GitHub, the same in every Radar (#143, maksimtech/apkradar#153).** `SECURITY.md` already offered both channels here; it now says what follows a report, in the
+  same words as the other five Radars.
+  Reports are acknowledged within 7 days, and a vulnerability is disclosed in coordination with the
+  reporter, who is credited in the advisory and the CHANGELOG if they wish.
+  `tests/test_security_policy.py`, the same in all six, holds the two channels, that line, and a
+  report link that names this repository and no other.
 - **A version from a tag or the dispatch form is checked to be a release before it is written
   (#141, maksimtech/apkradar#151).** `docker.yml` wrote the dispatch input, `v` stripped, straight
   to the step outputs: a newline in it would have added outputs and image tags of its own, in a job
