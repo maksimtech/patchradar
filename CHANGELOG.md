@@ -138,6 +138,12 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   and more letters (`1.0.2za` … `1.0.2zh`). Any other run of letters is not a version, and the
   verdict is "not evaluable", as it already was for `8.9b1` and `1.0-rc1`. A single letter stays
   ambiguous (`2.0b` may be a beta) and is read as OpenSSL's.
+- **A law page whose charset is no text encoding is a fetch error (#153).** httpx keeps any
+  charset `codecs.lookup` knows, and `base64`, `hex`, `rot13` and `zlib` are codecs but no text
+  encodings: decoding the body with one raised `LookupError`, which nothing caught. A 200 with
+  `Content-Type: text/html; charset=base64` skipped the EUR-Lex fallback and the cache, and no
+  provision was cited. It is now a `LawFetchError` that names the charset, and the fallback and the
+  cache apply as for any other fetch error.
 - **"in trixie" names the version of each of the release's suites (#139).** `patchradar debian`
   printed `in trixie: 2.0.17-1` for anope CVE-2024-30187, and dropped `trixie-security:
   2.0.17-1+deb13u1`, which is what an image with the security suite runs. In the tracker dump of
