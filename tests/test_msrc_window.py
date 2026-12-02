@@ -79,6 +79,18 @@ def test_an_unreadable_revision_date_does_not_hide_a_readable_one():
     assert msrc._published_at(vuln) == "2026-09-08T07:00:00"
 
 
+def test_dates_with_an_offset_are_compared_in_utc():
+    """The documents date in naive UTC; an offset, if one appears, is honoured
+    when choosing the earliest, as `_published_inside` honours it."""
+    vuln = {"RevisionHistory": [{"Date": "2026-09-08T08:00:00"}, {"Date": "2026-09-08T09:00:00+02:00"}]}
+    assert msrc._published_at(vuln) == "2026-09-08T09:00:00+02:00"
+
+
+@pytest.mark.parametrize("history", [None, "1.0", {}, []])
+def test_no_revision_list_gives_no_date(history):
+    assert msrc._published_at({"RevisionHistory": history}) == ""
+
+
 @pytest.fixture
 def september_only():
     with respx.mock:
