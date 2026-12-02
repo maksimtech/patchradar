@@ -144,6 +144,17 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   passed the time window although it was published before the window began. `--days 31` on
   2026-11-13 at noon reported CVE-2026-100209, published on 2026-10-13. The test helper that read
   the fixture's dates made the same assumption, and is fixed with it.
+- **Normattiva's footnote references and omissis are not hashed as law text, and the law's own
+  brackets are kept (#147).** Normattiva shows amended text as `((…))` in an `ins-akn` element,
+  and uses the same element for `((57))`, a reference to a footnote, and `((...))`, where words
+  were repealed. Every `((` and `))` was replaced by a space, and a `))` closing a nested reference
+  ("lettera b))") went with them.
+  Latent here: art. 24 of D.Lgs. 138/2024, the one article cited from Normattiva, has no
+  markers on its page; in apkradar and cookieradar CdC 49 and 21 were hashed with " 57".
+  The markers are now dropped and only Normattiva's brackets removed, on the page's tree. Each
+  cached entry records the version of the normalisation (`normalisation`, 2), and an entry from
+  before whose hash moved is replaced without "the text … changed since the last audit": the
+  code moved it, not the law. Same change as maksimtech/apkradar#161.
 
 ### Security
 
