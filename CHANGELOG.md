@@ -124,6 +124,13 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Fixed
 
+- **An MSRC entry is described by what MSRC wrote, not by its title (#149).** The description was
+  read from the note of Type 1, which no entry has: MSRC's "Description" note is Type 2 in every
+  recorded document. Every MSRC entry was described by its title, "Windows Kernel Information
+  Disclosure Vulnerability" for CVE-2026-102187 where MSRC writes "Use of uninitialized resource in
+  Windows Kernel allows an authorized attacker to disclose information locally." The note is read
+  now, as plain text: it is HTML, and NVD's descriptions are text. An entry whose Description is
+  empty, as for another vendor's CVE listed by MSRC, keeps its title.
 - **A pre-release of the fix is no longer judged "not affected" by it (#137).** Any run of
   lower-case letters after the last number was a version ordered after the release, as OpenSSL's
   1.1.1a is. So `2.0beta`, `2.0rc` and `2.0alpha` came after 2.0, and a CVE fixed in 2.0 left each
