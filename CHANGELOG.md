@@ -124,6 +124,11 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Fixed
 
+- **A nested Normattiva point no longer overwrites the point that holds it (#155).** Every
+  `pointedList-rest-akn` at any depth in a paragraph was read as one of its points, so a list
+  inside point `a)` whose first item is also `a)` was written over it: the cited `(1)(a)` would
+  have carried the sub-point alone. Only the outermost lists are the paragraph's points now; a
+  nested one stays in the text of its point. Latent: no recorded Normattiva page has nested lists.
 - **An MSRC entry is described by what MSRC wrote, not by its title (#149).** The description was
   read from the note of Type 1, which no entry has: MSRC's "Description" note is Type 2 in every
   recorded document. Every MSRC entry was described by its title, "Windows Kernel Information
