@@ -1,4 +1,5 @@
 import asyncio
+import html
 import logging
 import re
 import time
@@ -136,11 +137,24 @@ def _title(vuln: dict) -> str:
 
 
 def _extract_description(vuln: dict) -> str:
-    """Extract description from MSRC vulnerability notes."""
+    """What MSRC wrote about the entry, as plain text, or "" when there is none.
+
+    The note of Type 2, titled "Description" in every recorded document (FAQ is
+    4, Customer Action Required 6, the tag 7, the CNA 8). Type 1 was looked for,
+    which no entry has, so every MSRC entry was described by its title (#149).
+    The value is HTML, `<p>…</p>`; NVD's descriptions are text, and the CLI
+    prints them in a table.
+    """
     for note in _notes(vuln):
-        if note.get("Type") == 1:
-            return note.get("Value") or ""
+        if note.get("Type") == 2:
+            value = note.get("Value")
+            return _as_text(value) if isinstance(value, str) else ""
     return ""
+
+
+def _as_text(value: str) -> str:
+    """HTML as text: tags gone, entities decoded, whitespace collapsed."""
+    return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", value)).split())
 
 
 def _published_at(vuln: dict) -> str:

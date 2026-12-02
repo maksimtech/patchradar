@@ -301,7 +301,8 @@ def msrc_vuln(cve_id="CVE-2026-9999", **overrides):
     vuln = {
         "CVE": cve_id,
         "Title": {"Value": "nginx elevation of privilege"},
-        "Notes": [{"Type": 1, "Value": "nginx description"}],
+        # Type 2 is MSRC's Description note (#149)
+        "Notes": [{"Type": 2, "Value": "nginx description"}],
         "CVSSScoreSets": [{"BaseScore": 8.1}],
         # Dated today: the collector holds every entry to the window asked for,
         # and these tests are about malformed fields, not about dates.
