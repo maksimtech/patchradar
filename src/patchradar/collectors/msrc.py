@@ -144,12 +144,31 @@ def _extract_description(vuln: dict) -> str:
 
 
 def _published_at(vuln: dict) -> str:
-    """First revision date, or "" — the list can be present but empty."""
+    """The date of the earliest revision, or "" — the list can be present but empty.
+
+    The earliest, not the first listed: MSRC does not keep RevisionHistory in
+    order. The September 2026 document lists CVE-2026-80803 as 2.0 then 1.0, and
+    October lists CVE-2026-100209 as 1.1 then 1.0, so the first entry dated them
+    by a later revision and a window that ended before they were published let
+    them in. Dates that do not parse are passed on only when nothing else does:
+    `_published_inside` keeps an entry it cannot place.
+    """
     history = vuln.get("RevisionHistory")
-    if not isinstance(history, list) or not history:
+    if not isinstance(history, list):
         return ""
-    first = history[0]
-    return (first.get("Date") or "") if isinstance(first, dict) else ""
+    dates = [r["Date"] for r in history if isinstance(r, dict) and isinstance(r.get("Date"), str) and r["Date"]]
+    readable = []
+    for date in dates:
+        try:
+            parsed = datetime.fromisoformat(date)
+        except ValueError:
+            continue
+        if parsed.tzinfo is not None:
+            parsed = (parsed - parsed.utcoffset()).replace(tzinfo=None)  # type: ignore[operator]
+        readable.append((parsed, date))
+    if readable:
+        return min(readable)[1]
+    return dates[0] if dates else ""
 
 
 def _base_score(vuln: dict) -> float | None:

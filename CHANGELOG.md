@@ -138,6 +138,12 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   would be as wrong: openssl's point release put 3.5.9 in trixie while trixie-security still has
   3.5.7. So the release's own version stays, and the other suites follow it when they ship another
   one: `in trixie: 2.0.17-1 (trixie-security: 2.0.17-1+deb13u1)`. The same in `Standing.describe()`.
+- **An MSRC entry is dated by its earliest revision, not the first one listed (#145).** MSRC does
+  not keep `RevisionHistory` in order: the recorded September document lists CVE-2026-80803 as 2.0
+  then 1.0, October lists CVE-2026-100209 as 1.1 then 1.0. Dated by a later revision, an entry
+  passed the time window although it was published before the window began. `--days 31` on
+  2026-11-13 at noon reported CVE-2026-100209, published on 2026-10-13. The test helper that read
+  the fixture's dates made the same assumption, and is fixed with it.
 
 ### Security
 

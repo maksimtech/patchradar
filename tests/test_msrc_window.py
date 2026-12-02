@@ -40,14 +40,55 @@ RECORDED = datetime(2026, 10, 9, 12, 0)
 
 
 def first_revision(cve_id: str) -> str:
+    """Revision 1.0, read by its number: the list is not in order (see below)."""
     [vuln] = [v for v in SEPTEMBER["Vulnerability"] if v["CVE"] == cve_id]
-    return vuln["RevisionHistory"][0]["Date"]
+    [first] = [r for r in vuln["RevisionHistory"] if r["Number"] == "1.0"]
+    return first["Date"]
 
 
 def test_the_recording_dates_the_tests_rely_on():
     assert first_revision("CVE-2026-69268") == "2026-09-08T07:00:00"   # Patch Tuesday
     assert first_revision("CVE-2026-85046") == "2026-09-09T15:09:50"   # the day after
-    assert first_revision("CVE-2026-80803") == "2026-09-07T02:03:06"   # the day before
+    assert first_revision("CVE-2026-80803") == "2026-09-06T04:35:39"   # two days before
+
+
+@pytest.mark.parametrize(("cve_id", "listed_first", "published"), [
+    ("CVE-2026-80803", "2026-09-07T02:03:06", "2026-09-06T04:35:39"),   # 2.0, then 1.0
+    ("CVE-2026-13608", "2026-09-08T01:03:10", "2026-09-08T01:03:10"),   # 1.0, 3.0, 2.0
+])
+def test_the_publication_date_is_the_earliest_revision_not_the_first_listed(cve_id, listed_first, published):
+    """MSRC does not list RevisionHistory in order. CVE-2026-80803 lists 2.0
+    before 1.0, so the entry was dated by its second revision, a day late, and a
+    window that ended before it let it in. The test helper above made the same
+    assumption, and this file's dates were read through it."""
+    [vuln] = [v for v in SEPTEMBER["Vulnerability"] if v["CVE"] == cve_id]
+    assert vuln["RevisionHistory"][0]["Date"] == listed_first
+    assert msrc._published_at(vuln) == published
+
+
+def test_october_lists_revision_1_1_before_1_0():
+    """The recorded October document: CVE-2026-100209 was published on Patch
+    Tuesday, 2026-10-13, and revised on the 15th."""
+    october = json.loads((FIXTURES / "msrc_2026_oct_excerpt_recorded.json").read_text(encoding="utf-8"))
+    [vuln] = [v for v in october["Vulnerability"] if v["CVE"] == "CVE-2026-100209"]
+    assert msrc._published_at(vuln) == "2026-10-13T07:00:00"
+
+
+def test_an_unreadable_revision_date_does_not_hide_a_readable_one():
+    vuln = {"RevisionHistory": [{"Date": "last Tuesday"}, {"Date": "2026-09-08T07:00:00"}]}
+    assert msrc._published_at(vuln) == "2026-09-08T07:00:00"
+
+
+def test_dates_with_an_offset_are_compared_in_utc():
+    """The documents date in naive UTC; an offset, if one appears, is honoured
+    when choosing the earliest, as `_published_inside` honours it."""
+    vuln = {"RevisionHistory": [{"Date": "2026-09-08T08:00:00"}, {"Date": "2026-09-08T09:00:00+02:00"}]}
+    assert msrc._published_at(vuln) == "2026-09-08T09:00:00+02:00"
+
+
+@pytest.mark.parametrize("history", [None, "1.0", {}, []])
+def test_no_revision_list_gives_no_date(history):
+    assert msrc._published_at({"RevisionHistory": history}) == ""
 
 
 @pytest.fixture
@@ -82,8 +123,9 @@ async def test_thirty_two_days_do(september_only):
 async def test_the_boundary_is_the_entry_date_and_not_the_document(september_only):
     """Three entries of one document, three dates, one cutoff between them."""
     assert await ids("chromium", 30) == ["CVE-2026-85046"]      # 09-09 15:09, inside
-    assert await ids("digital", 30) == []                        # 09-07, outside
-    assert await ids("digital", 33) == ["CVE-2026-80803"]
+    assert await ids("digital", 30) == []                        # 09-06 04:35, outside
+    assert await ids("digital", 33) == []                        # starts 09-06 12:00
+    assert await ids("digital", 34) == ["CVE-2026-80803"]
 
 
 @pytest.mark.asyncio
