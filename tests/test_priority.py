@@ -297,6 +297,61 @@ def test_unknown_severity_never_overwrites_a_real_one():
     assert merged[0]["cvss_score"] == 9.8
 
 
+def debian(cve_id: str, severity: str = "LOW") -> dict:
+    """A record shaped like `collectors.debian` builds it: an urgency, no score."""
+    return {
+        "id": cve_id, "software": "7zip", "description": "from Debian",
+        "cvss_score": None, "cvss_version": None, "severity": severity,
+        "published_at": None, "source": "Debian",
+        "url": f"https://security-tracker.debian.org/tracker/{cve_id}",
+    }
+
+
+def test_the_severity_follows_the_score_it_came_with():
+    """Score, version and severity are one measurement. Debian's urgency says
+    LOW and has no score; when NVD's 8.1 is taken, NVD's HIGH comes with it
+    (CVE-2026-48092: "8.1 v3.1 LOW" before #151)."""
+    merged = merge_by_cve([debian("CVE-2026-48092"), nvd("CVE-2026-48092", 8.1, "HIGH")])
+    row = merged[0]
+    assert (row["cvss_score"], row["cvss_version"], row["severity"]) == (8.1, "3.1", "HIGH")
+    assert row["source"] == "Debian, NVD"
+
+
+def test_a_borrowed_score_without_a_severity_takes_the_step_of_its_scale():
+    """A source that gives a score and no severity: the severity is read off the
+    score's own scale rather than left as Debian's."""
+    other = nvd("CVE-13", 9.8, "UNKNOWN")
+    merged = merge_by_cve([debian("CVE-13"), other])
+    assert merged[0]["severity"] == "CRITICAL"
+
+
+def test_a_borrowed_score_on_an_unknown_scale_leaves_the_severity_alone():
+    """No severity stated and no scale to read one off: there is nothing better
+    than what the first source said, so it stays."""
+    other = nvd("CVE-14", 9.8, "UNKNOWN")
+    other["cvss_version"] = "9.9"
+    merged = merge_by_cve([debian("CVE-14"), other])
+    assert merged[0]["severity"] == "LOW"
+
+
+def test_a_score_already_present_keeps_its_own_severity():
+    """First writer wins: a second scored record changes neither the score nor
+    the severity that came with the first."""
+    merged = merge_by_cve([nvd("CVE-15", 8.1, "HIGH"), nvd("CVE-15", 9.8, "CRITICAL")])
+    assert (merged[0]["cvss_score"], merged[0]["severity"]) == (8.1, "HIGH")
+
+
+def test_the_severity_follows_the_score_whichever_key_comes_first():
+    """The merge walks `other` in its own key order; a record that lists its
+    severity before its score must give the same row as one that lists it after."""
+    other = nvd("CVE-16", 8.1, "HIGH")
+    severity = other.pop("severity")
+    first = {"severity": severity, **other}
+    last = {**other, "severity": severity}
+    assert merge_by_cve([debian("CVE-16"), first])[0]["severity"] == "HIGH"
+    assert merge_by_cve([debian("CVE-16"), last])[0]["severity"] == "HIGH"
+
+
 def test_the_merged_row_names_every_source_that_spoke():
     """A row that two sources agreed on must not be reported as one source's
     finding: the provenance is what a reader checks."""

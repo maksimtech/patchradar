@@ -30,6 +30,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from patchradar.cvss import severity_for
+
 # The ranks, in the order they outrank each other. Numbers rather than an Enum
 # because they are compared, summed into a sort key and printed.
 RANK_UNSCORED = 0          # no score from any source, not known to be exploited
@@ -67,6 +69,10 @@ EPSS_THRESHOLD = 0.1
 # deliberately — it states no severity and must not appear to supply one — so a
 # merge has to treat it as "nothing said", never as a value to keep.
 _NO_SEVERITY = {"", "UNKNOWN", "NONE_STATED"}
+
+
+def _states_no_severity(value: object) -> bool:
+    return str(value if value is not None else "").upper() in _NO_SEVERITY
 
 # The value CISA writes when a ransomware link is established. The field holds
 # "Known", "Unknown" or "" — never a boolean — and `bool("Unknown")` is True,
@@ -255,17 +261,21 @@ def _merge_into(kept: dict, other: dict) -> None:
     """Add to `kept` what `other` knows and it does not.
 
     First writer wins on everything already present, so a scan reads the same
-    way twice: the exception is a severity that states no severity, which must
-    give way to a real one rather than erase it.
+    way twice. Two exceptions. A severity that states no severity must give way
+    to a real one rather than erase it. And when the score is taken from
+    `other`, its severity comes with it (#151): score, version and severity are
+    one measurement, and Debian's urgency LOW beside NVD's 8.1 read "8.1 v3.1
+    LOW".
     """
+    borrowed = kept.get("cvss_score") is None and other.get("cvss_score") is not None
     for key, value in other.items():
         if key == "source":
             continue
         if key == "severity":
-            if str(kept.get(key, "")).upper() in _NO_SEVERITY and str(value).upper() not in _NO_SEVERITY:
+            if not borrowed and _states_no_severity(kept.get(key, "")) and not _states_no_severity(value):
                 kept[key] = value
             continue
-        if key == "cvss_score" and kept.get(key) is None and value is not None:
+        if key == "cvss_score" and borrowed:
             kept[key] = value
             # The version belongs to the score it describes; taking one without
             # the other would label a score with the wrong scale.
@@ -274,6 +284,15 @@ def _merge_into(kept: dict, other: dict) -> None:
             continue
         if key not in kept or kept[key] is None:
             kept[key] = value
+
+    if borrowed:
+        # Outside the loop so the result does not depend on whether `other`
+        # lists its severity before or after its score.
+        severity = other.get("severity", "")
+        if _states_no_severity(severity):
+            severity = severity_for(other["cvss_score"], other.get("cvss_version"))
+        if not _states_no_severity(severity):
+            kept["severity"] = severity
 
     # Provenance accumulates: a row two sources agreed on must not be reported
     # as one source's finding.

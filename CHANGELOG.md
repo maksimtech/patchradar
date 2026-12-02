@@ -145,6 +145,15 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   would be as wrong: openssl's point release put 3.5.9 in trixie while trixie-security still has
   3.5.7. So the release's own version stays, and the other suites follow it when they ship another
   one: `in trixie: 2.0.17-1 (trixie-security: 2.0.17-1+deb13u1)`. The same in `Standing.describe()`.
+- **A merged row takes the severity with the score (#151).** When two sources report one CVE,
+  the first one's fields are kept and the second only fills what is missing. The score and its
+  CVSS version moved together, but the severity stayed behind. Debian's urgency `unimportant` is
+  LOW with no score, so a CVE that Debian reported before NVD read "8.1 v3.1 LOW" (CVE-2026-48092,
+  7zip in trixie). The API scan runs Debian before NVD by id, so this could hit any open CVE older
+  than the NVD window. The Debian dump of 2026-11-26 rates 1,653 open CVEs LOW this way. When the
+  score is taken from the second source, its severity is taken too. If that source gives none, the
+  severity is read off the score's own scale. A score that was already there keeps its severity. The CLI does not merge
+  Debian records, so the legal check is unaffected.
 - **An MSRC entry is dated by its earliest revision, not the first one listed (#145).** MSRC does
   not keep `RevisionHistory` in order: the recorded September document lists CVE-2026-80803 as 2.0
   then 1.0, October lists CVE-2026-100209 as 1.1 then 1.0. Dated by a later revision, an entry
