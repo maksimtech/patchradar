@@ -761,7 +761,7 @@ wheels = [
 
 [[package]]
 name = "patchradar"
-version = "2026.49"
+version = "2026.50"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },
