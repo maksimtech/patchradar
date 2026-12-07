@@ -12,6 +12,8 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ## [Unreleased]
 
+## [2026.50] — 2026-12-07
+
 ### Changed
 
 - **The Pythons patchradar promises follow Python's own release cycle, read as data, as in apkradar
