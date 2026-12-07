@@ -490,7 +490,7 @@ review_by = "2026-12-31"
 # ─────────────────────────────────────────────────────────────────────────────
 # OpenSSL security advisory of 2026-11-10 (four Low issues, fixed in 3.5.10),
 # reported by Docker Scout on 2026-11-17 against the trixie libssl3t64 of the
-# base image. Review on 2026-12-15, or earlier when the DSA lands.
+# base image. Debian fixed them in DSA-6682-1 (2026-12-04). Review on 2026-12-15.
 # ─────────────────────────────────────────────────────────────────────────────
 
 [[exception]]
@@ -499,10 +499,12 @@ source = "Docker Scout"
 where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
 why = """
 OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10; Debian lists trixie (security) and unstable as \
-unfixed, so there is no package to upgrade to yet. `apt-get upgrade` runs at \
-build time, and the image is rebuilt at every release: the DSA arrives here \
-without anyone chasing it, and this entry then fails the build as unused.
+high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
+(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
+The image published for 2026.49 does not have it: it was built on 2026-11-18, \
+before the DSA, and Docker Scout reads that image. The next release \
+builds its image from scratch; once the scanners have read it, the gate lists \
+this entry as not reported any more: delete it when that holds.
 
 It is reached only by a QUIC client receiving retransmitted CRYPTO frames from a malicious QUIC server. \
 Python's ssl module exposes neither QUIC nor AES-GCM-SIV, and hashlib does not \
@@ -518,10 +520,12 @@ source = "Docker Scout"
 where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
 why = """
 OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10; Debian lists trixie (security) and unstable as \
-unfixed, so there is no package to upgrade to yet. `apt-get upgrade` runs at \
-build time, and the image is rebuilt at every release: the DSA arrives here \
-without anyone chasing it, and this entry then fails the build as unused.
+high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
+(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
+The image published for 2026.49 does not have it: it was built on 2026-11-18, \
+before the DSA, and Docker Scout reads that image. The next release \
+builds its image from scratch; once the scanners have read it, the gate lists \
+this entry as not reported any more: delete it when that holds.
 
 It is reached only by an application passing a wrong-length IV to AES-GCM-SIV through EVP_CipherInit_ex(). \
 Python's ssl module exposes neither QUIC nor AES-GCM-SIV, and hashlib does not \
@@ -537,10 +541,12 @@ source = "Docker Scout"
 where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
 why = """
 OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10; Debian lists trixie (security) and unstable as \
-unfixed, so there is no package to upgrade to yet. `apt-get upgrade` runs at \
-build time, and the image is rebuilt at every release: the DSA arrives here \
-without anyone chasing it, and this entry then fails the build as unused.
+high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
+(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
+The image published for 2026.49 does not have it: it was built on 2026-11-18, \
+before the DSA, and Docker Scout reads that image. The next release \
+builds its image from scratch; once the scanners have read it, the gate lists \
+this entry as not reported any more: delete it when that holds.
 
 It is reached only by an application feeding AES-GCM-SIV its AAD in fragments, one of them empty. \
 Python's ssl module exposes neither QUIC nor AES-GCM-SIV, and hashlib does not \
@@ -556,10 +562,12 @@ source = "Docker Scout"
 where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
 why = """
 OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10; Debian lists trixie (security) and unstable as \
-unfixed, so there is no package to upgrade to yet. `apt-get upgrade` runs at \
-build time, and the image is rebuilt at every release: the DSA arrives here \
-without anyone chasing it, and this entry then fails the build as unused.
+high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
+(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
+The image published for 2026.49 does not have it: it was built on 2026-11-18, \
+before the DSA, and Docker Scout reads that image. The next release \
+builds its image from scratch; once the scanners have read it, the gate lists \
+this entry as not reported any more: delete it when that holds.
 
 It is reached only by CMS_encrypt() to a recipient certificate an attacker supplies. \
 Python's ssl module exposes neither QUIC nor AES-GCM-SIV, and hashlib does not \
@@ -581,10 +589,12 @@ source = "Docker Scout"
 where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
 why = """
 OpenSSL advisory of 2026-11-17, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10; Debian has no trixie package with the fix yet, \
-so there is nothing to upgrade to. `apt-get upgrade` runs at build time, and the \
-image is rebuilt at every release: the DSA arrives here without anyone chasing \
-it, and this entry then fails the build as unused.
+high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
+(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
+The image published for 2026.49 does not have it: it was built on 2026-11-18, \
+before the DSA, and Docker Scout reads that image. The next release \
+builds its image from scratch; once the scanners have read it, the gate lists \
+this entry as not reported any more: delete it when that holds.
 
 It is reached only by an application that passes a stack of its own to PEM_X509_INFO_read_bio_ex() \
 and keeps using it after a failed read. OpenSSL itself never does, and Python's \
@@ -602,11 +612,12 @@ where = "openssl 3.5.7-1~deb13u3 and 3.5.9-1~deb13u1 (libssl3t64, openssl, opens
 why = """
 OpenSSL advisory of 2026-11-17, which rates it Low; Docker Scout reports it as \
 high, and since 2026-11-21 Trivy too, against the 3.5.9-1~deb13u1 a fresh build \
-now installs. Fixed upstream in 3.5.10; Debian has no trixie package with the \
-fix yet (3.5.9 is still open, `patchradar debian`, 2026-11-21), so there is \
-nothing to upgrade to. `apt-get upgrade` runs at build time, and the image is \
-rebuilt at every release: the DSA arrives here without anyone chasing it, and \
-this entry then fails the build as unused. No `source`: the reason below holds \
+then installed. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
+(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
+The image published for 2026.49 does not have it: it was built on 2026-11-18, \
+before the DSA, and Docker Scout reads that image. The next release \
+builds its image from scratch; once the scanners have read it, the gate lists \
+this entry as not reported any more: delete it when that holds. No `source`: the reason below holds \
 whichever scanner reports it.
 
 It is reached only by a QUIC server whose peers open streams it rejects and reset them. Python's ssl \
@@ -620,8 +631,8 @@ review_by = "2026-12-15"
 # ─────────────────────────────────────────────────────────────────────────────
 # CVE-2026-107494 (OpenSSL, QUIC; incomplete fix of CVE-2026-84784), reported by
 # Trivy on 2026-11-23 against the base image's openssl 3.5.9-1~deb13u1, first on
-# the image scan of #118 (maksimtech/apkradar#134). Fixed upstream in 3.5.10,
-# due 2026-12-01. Review by 2026-12-15, with the other OpenSSL entries.
+# the image scan of #118 (maksimtech/apkradar#134). Fixed in 3.5.10 and
+# DSA-6682-1. Review by 2026-12-15, with the other OpenSSL entries.
 # ─────────────────────────────────────────────────────────────────────────────
 
 [[exception]]
@@ -635,12 +646,12 @@ malicious QUIC peer can exhaust memory. Trivy reports it as high, from \
 CISA-ADP's CVSS 7.5; OpenSSL rates it Low. The fix was committed to the 3.5 \
 branch on 2026-11-22 (openssl/openssl#33544, closed as applied by hand), and \
 OpenSSL's advisory of 2026-11-24 (secadv/20261124.txt) names 3.5.10 as the fixed \
-version, scheduled for release on 2026-12-01: until then no OpenSSL release \
-contains it. Debian marks trixie, trixie-security and sid vulnerable with no \
-fixed package (security-tracker.debian.org, 2026-11-24), so there is nothing to \
-upgrade to. `apt-get upgrade` runs at build time, and the image is rebuilt at \
-every release: the DSA arrives here without anyone chasing it, and this entry \
-then fails the build as unused. No `source`: Docker Scout reads the same \
+version. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
+(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
+The image published for 2026.49 does not have it: it was built on 2026-11-18, \
+before the DSA, and Docker Scout reads that image. The next release \
+builds its image from scratch; once the scanners have read it, the gate lists \
+this entry as not reported any more: delete it when that holds. No `source`: Docker Scout reads the same \
 package, and the reason below holds whichever scanner reports it.
 
 It is reached only through OpenSSL's QUIC stack, and nothing in this image \
@@ -658,7 +669,7 @@ review_by = "2026-12-15"
 # ─────────────────────────────────────────────────────────────────────────────
 # CVE-2026-84786 (OpenSSL, DANE), reported by Docker Scout on main on 2026-11-21
 # against the trixie libssl3t64 of the base image (maksimtech/apkradar#116).
-# Fixed upstream in 3.5.10, due 2026-12-01. Review by 2026-12-15, with the other
+# Fixed in 3.5.10 and DSA-6682-1. Review by 2026-12-15, with the other
 # OpenSSL entries.
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -669,14 +680,14 @@ where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base imag
 why = """
 A DANE-enabled TLS client may dereference a NULL pointer on an unusual pair of \
 certificate and TLSA records. OpenSSL's advisory of 2026-11-24 \
-(secadv/20261124.txt) rates it Low and names 3.5.10 as the fixed version, \
-scheduled for release on 2026-12-01; the fix, openssl/openssl#33634, was applied \
-to every active branch that morning. Until 3.5.10 no release contains it, and \
-Debian lists trixie and sid as vulnerable, with no fixed version, \
-3.5.9-1~deb13u1 included (2026-11-24). Docker Scout reports it as high. \
-`apt-get upgrade` runs at build time, and the image is rebuilt at every release: \
-the DSA arrives here without anyone chasing it, and this entry then fails the \
-build as unused.
+(secadv/20261124.txt) rates it Low and names 3.5.10 as the fixed version; \
+the fix, openssl/openssl#33634, was applied to every active branch that \
+morning. Docker Scout reports it as high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
+(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
+The image published for 2026.49 does not have it: it was built on 2026-11-18, \
+before the DSA, and Docker Scout reads that image. The next release \
+builds its image from scratch; once the scanners have read it, the gate lists \
+this entry as not reported any more: delete it when that holds.
 
 It is reached only by a TLS client that enables DANE (SSL_dane_enable) and checks \
 TLSA records. Python's ssl module exposes no DANE at all, and patchradar reads \
@@ -739,7 +750,7 @@ review_by = "2026-12-08"
 # ─────────────────────────────────────────────────────────────────────────────
 # CVE-2026-121482 (OpenSSL, CRL distribution points), reported by Docker Scout on
 # main on 2026-11-22 against the trixie openssl of the base image
-# (maksimtech/apkradar#124). Fixed upstream in 3.5.10, due 2026-12-01. Review by
+# (maksimtech/apkradar#124). Fixed in 3.5.10 and DSA-6682-1. Review by
 # 2026-12-15, with the other OpenSSL entries.
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -753,12 +764,12 @@ certificate on each CRL check, so a certificate with very many of them, verified
 with CRL checking enabled, costs CPU time quadratic in their number \
 (openssl/openssl#33546, merged upstream on 2026-11-18). OpenSSL's advisory of \
 2026-11-24 (secadv/20261124.txt) rates it Low and names 3.5.10 as the fixed \
-version, scheduled for release on 2026-12-01; until then no release contains \
-it. Debian lists trixie and sid as vulnerable, 3.5.9-1~deb13u1 included, with \
-no fix (security-tracker.debian.org, 2026-11-24). Docker \
-Scout reports it as high. `apt-get upgrade` runs at build time, and the image is \
-rebuilt at every release: the DSA arrives here without anyone chasing it, and \
-this entry then fails the build as unused.
+version. Docker Scout reports it as high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
+(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
+The image published for 2026.49 does not have it: it was built on 2026-11-18, \
+before the DSA, and Docker Scout reads that image. The next release \
+builds its image from scratch; once the scanners have read it, the gate lists \
+this entry as not reported any more: delete it when that holds.
 
 It is reached only when a certificate is verified with CRL checking enabled. \
 patchradar builds no TLS context of its own: its TLS is httpx, to NVD, MSRC, \

@@ -43,7 +43,7 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   test that held it, `tests/test_dependabot_config.py`, are removed. So is the `renovate.json` at
   the root, written on 2026-08-20 with automerge for every minor and patch, which Renovate never
   ran here because the app had no access. `.github/renovate.json` is apkradar's:
-  - one batch every Thursday before 6am, and releases taken only once they are 14 days old;
+  - one batch every Thursday, at any hour, and releases taken only once they are 14 days old;
   - a known vulnerability is updated at once, any day;
   - minor, patch and digest updates merge on their own once the required checks pass, and a
     major waits for a person;
@@ -182,6 +182,13 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   cached entry records the version of the normalisation (`normalisation`, 2), and an entry from
   before whose hash moved is replaced without "the text … changed since the last audit": the
   code moved it, not the law. Same change as maksimtech/apkradar#161.
+- **The release image is built from scratch, so Debian's patches reach it.** `docker.yml` read the
+  layer cache of earlier builds (`cache-from: type=gha`), and a cached `apt-get upgrade` layer keeps
+  Debian's fixes out: mailradar's workflow did the same, and its release image of 2026-12-07 shipped
+  openssl 3.5.9-1~deb13u1 three days after DSA-6682-1 had published 3.5.10-1~deb13u1. Every image
+  this workflow publishes is now built with `no-cache: true`, no
+  `cache-from` and a fresh pull of the base image, and `tests/test_docker_contract.py` fails if one
+  is not. Same change as maksimtech/mailradar#218.
 
 ### Security
 
@@ -232,8 +239,8 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 - **The three open OpenSSL entries now state OpenSSL's advisory of 2026-11-24.** The entries for
   CVE-2026-107494 (QUIC), CVE-2026-84786 (DANE) and CVE-2026-121482 (CRL distribution points) said
   there was no OpenSSL advisory yet. Since that morning `secadv/20261124.txt` rates all three Low and
-  names 3.5.10 as the fix, scheduled for 2026-12-01; until then no release contains it, and Debian
-  still has no fixed package, so the entries stay, with the facts of that day. The CVE-2026-107494
+  names 3.5.10 as the fix, released on 2026-12-01 and shipped by Debian in DSA-6682-1 on
+  2026-12-04 (see the entry on DSA-6682-1 below). The CVE-2026-107494
   entry is wrapped again, since its lines had been joined into one. Its reachability is now measured
   in the image built from main (`ldd` on every ELF file): the system libssl is loaded only by
   Python's `_ssl`, apt and the `openssl` binary, and nothing in the image speaks QUIC or HTTP/3.
@@ -241,28 +248,28 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   2026-11-23 against openssl 3.5.9-1~deb13u1 in the image, first on #118's scan, and Security Posture
   failed there. The fix for CVE-2026-84784 (OpenSSL advisory of 2026-09-29, rated Low) was incomplete,
   and a malicious QUIC peer can still exhaust the QUIC stack's memory with retransmitted
-  NEW_CONNECTION_ID frames. There is no OpenSSL advisory yet and no fixed Debian package. It is not
+  NEW_CONNECTION_ID frames. OpenSSL's advisory of 2026-11-24 names 3.5.10 as the fix. It is not
   reachable here: Python's ssl exposes no QUIC, and patchradar's TLS is httpx over TCP. The entry has
   no `source`, since Docker Scout reads the same package. Review by 2026-12-15, with the other OpenSSL
   entries (maksimtech/apkradar#134).
 - **CVE-2026-121482 (OpenSSL, CRL distribution points) is accepted until Debian ships a fix.** Docker
   Scout reported it on 2026-11-22: a certificate with very many CRL distribution points, verified with
-  CRL checking enabled, costs CPU time quadratic in their number (openssl/openssl#33546; no advisory
-  yet, no fixed Debian package). It is not reachable here: patchradar's only TLS is httpx with Python's
+  CRL checking enabled, costs CPU time quadratic in their number (openssl/openssl#33546, fixed in
+  3.5.10). It is not reachable here: patchradar's only TLS is httpx with Python's
   default context, which enables no CRL checking. Review by 2026-12-15 with the other OpenSSL entries
   (maksimtech/apkradar#124).
 
 - **CVE-2026-124709 (OpenSSL, QUIC) stays accepted now that Trivy reports it too.** Debian moved trixie
   to openssl 3.5.9-1~deb13u1, which a fresh build installs, and on 2026-11-21 Trivy reported the issue
   against it; the entry was written for Docker Scout alone and Security Posture failed. 3.5.9 does not
-  fix it (fixed upstream in 3.5.10; Debian has no fixed trixie package), and it is still not reachable:
+  fix it (it is fixed in 3.5.10), and it is still not reachable:
   Python's ssl exposes no QUIC. The entry now holds for any scanner. Review by 2026-12-15 with the
   other OpenSSL entries.
 
 - **CVE-2026-84786 (OpenSSL, DANE) is accepted until Debian ships a fix.** Docker Scout started
   reporting it on main on 2026-11-21, and Security Posture failed. A DANE-enabled TLS client may
-  dereference a NULL pointer on unusual certificate and TLSA records; there is no OpenSSL advisory yet,
-  the fix is openssl/openssl#33634, and Debian has no fixed trixie package. It is not reachable here:
+  dereference a NULL pointer on unusual certificate and TLSA records; the fix is
+  openssl/openssl#33634, in 3.5.10. It is not reachable here:
   Python's ssl exposes no DANE and patchradar reads no TLSA record. Review by 2026-12-15 with the
   other OpenSSL entries (maksimtech/apkradar#116).
 
@@ -272,8 +279,16 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   for 2026.49. Debian fixed both for trixie in 2.41-12+deb13u5, which the image built from this source
   has (`apt-get upgrade`), and Trivy, which reads that image, does not report them. Neither is reached:
   nothing formats money, and the feeds are fetched through `getaddrinfo()`, which prints no record. The
-  entries are due for review by 2026-12-08 and fail the build as unused once the new image is out
+  entries are due for review by 2026-12-08 and are deleted once the new image is out
   (maksimtech/apkradar#121).
+
+- **The OpenSSL entries record Debian's fix (DSA-6682-1).** OpenSSL released 3.5.10 on 2026-12-01,
+  and Debian shipped it to trixie-security on 2026-12-04 (3.5.10-1~deb13u1), fixing every OpenSSL
+  issue accepted here. The nine entries still said Debian had no fixed package, and that the entry
+  would fail the build as unused once it arrived; an entry whose alert is closed is listed as not
+  reported any more, which does not fail. They now state the fix, and that they hold only until
+  the scanners have read this release's image, built from scratch; they are deleted once that
+  holds. Review by 2026-12-15, unchanged.
 
 ## [2026.49] — 2026-11-18
 

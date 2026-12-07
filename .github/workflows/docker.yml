@@ -84,8 +84,12 @@ jobs:
           # building the image was the one that released it.
           build-args: |
             PATCHRADAR_SOURCE=local
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Every image this job publishes is built from scratch. A cached
+          # `apt-get upgrade` layer keeps Debian's patches out: mailradar's release
+          # image of 2026-12-07 reused one and shipped openssl 3.5.9, three days
+          # after DSA-6682-1 (maksimtech/mailradar#218).
+          pull: true
+          no-cache: true
       - name: Fetch the Scout binary with the job's token
         # docker/scout-action downloads its binary anonymously and fails with a 403
         # when the runner's shared address has spent GitHub's 60-an-hour budget
