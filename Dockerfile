@@ -34,7 +34,7 @@ COPY src/ /app/build/src/
 # their hashes, pip installs that list with `--require-hashes`, and patchradar
 # goes in after them with `--no-deps`. The ranges in pyproject.toml used to be
 # resolved here on the day of the build, and the image of 2026.50 carried 13 of
-# its 25 dependencies at another version than the lock's, which holds them under
+# its 24 dependencies at another version than the lock's, which holds them under
 # the 14-day rule. `pip check` stops the build if the lock does not satisfy the
 # patchradar installed: to rebuild an old release from PyPI, build from its tag,
 # whose lock goes with it.

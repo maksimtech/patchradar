@@ -17,7 +17,7 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 - **The Docker image installs the versions in `uv.lock`, with their hashes, as in apkradar
   (maksimtech/apkradar#178).** The Dockerfile installed patchradar with `pip install`, which
   resolved the ranges in `pyproject.toml` on the day of the build: the image published for 2026.50
-  carried 13 of its 25 dependencies at another version than `uv.lock`, which holds them under the
+  carried 13 of its 24 dependencies at another version than `uv.lock`, which holds them under the
   14-day rule (measured on 2026-12-08), among them starlette 1.10.0 for 1.7.0 and uvicorn 0.56.0
   for 0.54.0. The build now runs `uv export --frozen --no-dev --no-emit-project` and installs that
   list with `pip install --require-hashes --only-binary :all:`; patchradar goes in after it with
