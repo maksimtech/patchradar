@@ -6,9 +6,10 @@
 #
 # The rule this file exists to serve: block on everything we can fix, never block
 # on an upstream flaw with no fix available — but write down why, and when that
-# will be looked at again. "Hold the release until Debian fixes zlib" sounds
-# stricter and is not: Debian marks it *not fixed*, so it would mean never
-# shipping our own fixes again.
+# will be looked at again. "Hold the release until Debian fixes zlib" sounded
+# stricter and was not: when this was written Debian marked it *not fixed*,
+# and its fix came only with DSA-6613-1 on 2026-11-07 — every release until
+# then would have shipped none of our own fixes.
 #
 # Fields: id, where, why, review_by are required. `source` narrows an entry to one
 # scanner; `path` narrows it to one file, which matters for a rule that can fire
@@ -25,7 +26,7 @@
 # reads what the tracker actually says, and on 2026-09-29 it said three different
 # things:
 #
-#   zlib, perl   open in every suite, nothing scheduled anywhere. Waiting is not
+#   perl         open in every suite, nothing scheduled anywhere. Waiting is not
 #                a plan; the bug number is where evidence goes.
 #   attr, acl    fixed in unstable, no-dsa for trixie *because the fix comes in a
 #                point release*. Waiting ends at a dated event: rebuild after it.
@@ -41,26 +42,12 @@
 # (tests/test_workflow_set.py, RETIRED). It is still in the image until the
 # trixie point release. acl, if Trivy's image scan reports it, has its entry in
 # the Trivy block at the end of this file, with the reason it had under Snyk.
+#
+# zlib has no entry since 2026-12-08, because it was fixed: CVE-2026-85091 stood
+# here as open in every suite until DSA-6613-1 (2026-11-07) fixed it in trixie at
+# 1:1.3.dfsg+really1.3.1-1+deb13u1, the version the image published for 2026.50
+# carries on amd64 and arm64. Docker Scout closed its alert on 2026-11-09.
 # ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-85091"
-source = "Docker Scout"
-where = "zlib 1:1.3.dfsg+really1.3.1-1, python:3.14-slim-trixie base image"
-why = """
-Debian reports no fixed version, in any suite — checked on 2026-09-29 with \
-`patchradar debian CVE-2026-85091`: open in bookworm, trixie, sid and forky \
-alike, urgency not yet assigned, Debian bug 1146895. There is therefore nothing \
-to wait for and nothing to ask for; what moves a flaw in this state is evidence \
-on that bug.
-
-Nothing in this repository can close it either: the package comes from the base \
-image, apt-get upgrade already runs at build, and the image is rebuilt at every \
-release, so the fix arrives the day Debian ships one. Reachability is not \
-established either way — patchradar uses zlib only through Python's own zlib \
-module for HTTP decompression, never on attacker-chosen archives.
-"""
-review_by = "2026-12-31"
 
 [[exception]]
 id = "CVE-2026-82560"
@@ -486,245 +473,3 @@ would take a database file someone else wrote, opened in place of its own. Accep
 Debian: the review date is when to look for a base image with a fixed sqlite3.
 """
 review_by = "2026-12-31"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# OpenSSL security advisory of 2026-11-10 (four Low issues, fixed in 3.5.10),
-# reported by Docker Scout on 2026-11-17 against the trixie libssl3t64 of the
-# base image. Debian fixed them in DSA-6682-1 (2026-12-04). Review on 2026-12-15.
-# ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-95691"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
-why = """
-OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: it was built on 2026-11-18, \
-before the DSA, and Docker Scout reads that image. The next release \
-builds its image from scratch; once the scanners have read it, the gate lists \
-this entry as not reported any more: delete it when that holds.
-
-It is reached only by a QUIC client receiving retransmitted CRYPTO frames from a malicious QUIC server. \
-Python's ssl module exposes neither QUIC nor AES-GCM-SIV, and hashlib does not \
-expose AES at all. patchradar's own TLS is Python's ssl module over TCP (httpx, to NVD, MSRC, CISA, \
-FIRST, Debian and the law texts); its web UI serves plain HTTP on localhost and \
-leaves TLS to whatever fronts it. Nothing encrypts a CMS message.
-"""
-review_by = "2026-12-15"
-
-[[exception]]
-id = "CVE-2026-95692"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
-why = """
-OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: it was built on 2026-11-18, \
-before the DSA, and Docker Scout reads that image. The next release \
-builds its image from scratch; once the scanners have read it, the gate lists \
-this entry as not reported any more: delete it when that holds.
-
-It is reached only by an application passing a wrong-length IV to AES-GCM-SIV through EVP_CipherInit_ex(). \
-Python's ssl module exposes neither QUIC nor AES-GCM-SIV, and hashlib does not \
-expose AES at all. patchradar's own TLS is Python's ssl module over TCP (httpx, to NVD, MSRC, CISA, \
-FIRST, Debian and the law texts); its web UI serves plain HTTP on localhost and \
-leaves TLS to whatever fronts it. Nothing encrypts a CMS message.
-"""
-review_by = "2026-12-15"
-
-[[exception]]
-id = "CVE-2026-88823"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
-why = """
-OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: it was built on 2026-11-18, \
-before the DSA, and Docker Scout reads that image. The next release \
-builds its image from scratch; once the scanners have read it, the gate lists \
-this entry as not reported any more: delete it when that holds.
-
-It is reached only by an application feeding AES-GCM-SIV its AAD in fragments, one of them empty. \
-Python's ssl module exposes neither QUIC nor AES-GCM-SIV, and hashlib does not \
-expose AES at all. patchradar's own TLS is Python's ssl module over TCP (httpx, to NVD, MSRC, CISA, \
-FIRST, Debian and the law texts); its web UI serves plain HTTP on localhost and \
-leaves TLS to whatever fronts it. Nothing encrypts a CMS message.
-"""
-review_by = "2026-12-15"
-
-[[exception]]
-id = "CVE-2026-107496"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
-why = """
-OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: it was built on 2026-11-18, \
-before the DSA, and Docker Scout reads that image. The next release \
-builds its image from scratch; once the scanners have read it, the gate lists \
-this entry as not reported any more: delete it when that holds.
-
-It is reached only by CMS_encrypt() to a recipient certificate an attacker supplies. \
-Python's ssl module exposes neither QUIC nor AES-GCM-SIV, and hashlib does not \
-expose AES at all. patchradar's own TLS is Python's ssl module over TCP (httpx, to NVD, MSRC, CISA, \
-FIRST, Debian and the law texts); its web UI serves plain HTTP on localhost and \
-leaves TLS to whatever fronts it. Nothing encrypts a CMS message.
-"""
-review_by = "2026-12-15"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# OpenSSL security advisory of 2026-11-17 (three Low issues, fixed in 3.5.10),
-# against the trixie libssl3t64 of the base image; entered as Docker Scout
-# reports them. Review on 2026-12-15, with the 2026-11-10 ones above.
-# ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-107493"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
-why = """
-OpenSSL advisory of 2026-11-17, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: it was built on 2026-11-18, \
-before the DSA, and Docker Scout reads that image. The next release \
-builds its image from scratch; once the scanners have read it, the gate lists \
-this entry as not reported any more: delete it when that holds.
-
-It is reached only by an application that passes a stack of its own to PEM_X509_INFO_read_bio_ex() \
-and keeps using it after a failed read. OpenSSL itself never does, and Python's \
-ssl loads its CA bundle through SSL_CTX_load_verify_locations(), which passes \
-no stack of its own.
-patchradar's own TLS is Python's ssl module over TCP (httpx, to NVD, MSRC, CISA, \
-FIRST, Debian and the law texts); its web UI serves plain HTTP on localhost and \
-leaves TLS to whatever fronts it.
-"""
-review_by = "2026-12-15"
-
-[[exception]]
-id = "CVE-2026-124709"
-where = "openssl 3.5.7-1~deb13u3 and 3.5.9-1~deb13u1 (libssl3t64, openssl, openssl-provider-legacy), python:3.14-slim-trixie base image"
-why = """
-OpenSSL advisory of 2026-11-17, which rates it Low; Docker Scout reports it as \
-high, and since 2026-11-21 Trivy too, against the 3.5.9-1~deb13u1 a fresh build \
-then installed. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: it was built on 2026-11-18, \
-before the DSA, and Docker Scout reads that image. The next release \
-builds its image from scratch; once the scanners have read it, the gate lists \
-this entry as not reported any more: delete it when that holds. No `source`: the reason below holds \
-whichever scanner reports it.
-
-It is reached only by a QUIC server whose peers open streams it rejects and reset them. Python's ssl \
-module exposes no QUIC, client or server.
-patchradar's own TLS is Python's ssl module over TCP (httpx, to NVD, MSRC, CISA, \
-FIRST, Debian and the law texts); its web UI serves plain HTTP on localhost and \
-leaves TLS to whatever fronts it.
-"""
-review_by = "2026-12-15"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# CVE-2026-107494 (OpenSSL, QUIC; incomplete fix of CVE-2026-84784), reported by
-# Trivy on 2026-11-23 against the base image's openssl 3.5.9-1~deb13u1, first on
-# the image scan of #118 (maksimtech/apkradar#134). Fixed in 3.5.10 and
-# DSA-6682-1. Review by 2026-12-15, with the other OpenSSL entries.
-# ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-107494"
-where = "openssl 3.5.9-1~deb13u1 (libssl3t64, openssl, openssl-provider-legacy), python:3.14-slim-trixie base image"
-why = """
-The fix for CVE-2026-84784 (OpenSSL advisory of 2026-09-29, rated Low, fixed in \
-3.5.9) was incomplete: OpenSSL's QUIC stack still queues a RETIRE_CONNECTION_ID \
-frame for every retransmitted NEW_CONNECTION_ID frame, without limit, so a \
-malicious QUIC peer can exhaust memory. Trivy reports it as high, from \
-CISA-ADP's CVSS 7.5; OpenSSL rates it Low. The fix was committed to the 3.5 \
-branch on 2026-11-22 (openssl/openssl#33544, closed as applied by hand), and \
-OpenSSL's advisory of 2026-11-24 (secadv/20261124.txt) names 3.5.10 as the fixed \
-version. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: it was built on 2026-11-18, \
-before the DSA, and Docker Scout reads that image. The next release \
-builds its image from scratch; once the scanners have read it, the gate lists \
-this entry as not reported any more: delete it when that holds. No `source`: Docker Scout reads the same \
-package, and the reason below holds whichever scanner reports it.
-
-It is reached only through OpenSSL's QUIC stack, and nothing in this image \
-speaks QUIC. In the image built from main on 2026-11-24 (`--pull --no-cache`, \
-then `ldd` on every ELF file), the system libssl is loaded only by Python's \
-`_ssl`, apt's http method and the `openssl` binary. Python's ssl module exposes \
-no QUIC, client or server. There is no curl or wget, and no Python package that \
-speaks QUIC or HTTP/3 (aioquic, qh3, niquests, h2, pycurl, curl_cffi: none \
-installed). patchradar's own TLS is httpx over TCP, to NVD, MSRC, CISA, FIRST, \
-Debian and the law texts, and httpx has no HTTP/3; its web UI serves plain HTTP \
-on localhost and leaves TLS to whatever fronts it.
-"""
-review_by = "2026-12-15"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# CVE-2026-84786 (OpenSSL, DANE), reported by Docker Scout on main on 2026-11-21
-# against the trixie libssl3t64 of the base image (maksimtech/apkradar#116).
-# Fixed in 3.5.10 and DSA-6682-1. Review by 2026-12-15, with the other
-# OpenSSL entries.
-# ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-84786"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
-why = """
-A DANE-enabled TLS client may dereference a NULL pointer on an unusual pair of \
-certificate and TLSA records. OpenSSL's advisory of 2026-11-24 \
-(secadv/20261124.txt) rates it Low and names 3.5.10 as the fixed version; \
-the fix, openssl/openssl#33634, was applied to every active branch that \
-morning. Docker Scout reports it as high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: it was built on 2026-11-18, \
-before the DSA, and Docker Scout reads that image. The next release \
-builds its image from scratch; once the scanners have read it, the gate lists \
-this entry as not reported any more: delete it when that holds.
-
-It is reached only by a TLS client that enables DANE (SSL_dane_enable) and checks \
-TLSA records. Python's ssl module exposes no DANE at all, and patchradar reads \
-no TLSA record. patchradar's own TLS is Python's ssl module over TCP (httpx, to \
-NVD, MSRC, CISA, FIRST, Debian and the law texts); its web UI serves plain HTTP \
-on localhost and leaves TLS to whatever fronts it.
-"""
-review_by = "2026-12-15"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# CVE-2026-121482 (OpenSSL, CRL distribution points), reported by Docker Scout on
-# main on 2026-11-22 against the trixie openssl of the base image
-# (maksimtech/apkradar#124). Fixed in 3.5.10 and DSA-6682-1. Review by
-# 2026-12-15, with the other OpenSSL entries.
-# ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-121482"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (openssl, libssl3t64), python:3.14-slim-trixie base image"
-why = """
-crl_crldp_check() rebuilds the name of every CRL distribution point of a \
-certificate on each CRL check, so a certificate with very many of them, verified \
-with CRL checking enabled, costs CPU time quadratic in their number \
-(openssl/openssl#33546, merged upstream on 2026-11-18). OpenSSL's advisory of \
-2026-11-24 (secadv/20261124.txt) rates it Low and names 3.5.10 as the fixed \
-version. Docker Scout reports it as high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: it was built on 2026-11-18, \
-before the DSA, and Docker Scout reads that image. The next release \
-builds its image from scratch; once the scanners have read it, the gate lists \
-this entry as not reported any more: delete it when that holds.
-
-It is reached only when a certificate is verified with CRL checking enabled. \
-patchradar builds no TLS context of its own: its TLS is httpx, to NVD, MSRC, \
-CISA, FIRST, Debian and the law texts, with Python's default context, which sets \
-no VERIFY_CRL_CHECK flag. Its web UI serves plain HTTP on localhost and leaves \
-TLS to whatever fronts it.
-"""
-review_by = "2026-12-15"
