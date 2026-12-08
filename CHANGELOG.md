@@ -34,6 +34,16 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Fixed
 
+- **Mozilla's CNA records clear the versions they say are fixed (#171).** Mozilla writes one
+  `unaffected` span per branch, from the fix to the end of the branch (`115.45` up to `115.*`), and
+  starts the current branch at a bare major (`160`). Neither could be ordered: `160` against
+  `161.0.1` counted as another version scheme, and `115.*` was not a version at all, so every such
+  record left Firefox and Thunderbird "not evaluable". A bound ending in `*` is now the whole branch,
+  as the CVE JSON 5 schema defines it, with `lessThan` and `lessThanOrEqual` alike (the Linux CNA
+  writes `5.10.*`); a bare number is a major version of the same scheme when it is as wide as the
+  other side's first component, so `2010` against `16.0.14334.20906` stays another scheme. A version
+  the record says nothing about stays "not evaluable".
+
 - **The Docker image installs the versions in `uv.lock`, with their hashes, as in apkradar
   (maksimtech/apkradar#178).** The Dockerfile installed patchradar with `pip install`, which
   resolved the ranges in `pyproject.toml` on the day of the build: the image published for 2026.50

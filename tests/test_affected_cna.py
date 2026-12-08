@@ -353,3 +353,119 @@ def test_cpes_in_the_2_3_form_are_read_too():
         "versions": [{"status": "affected", "version": "9.0.0", "lessThanOrEqual": "9.0.98"}]}]}
 
     assert judged(statement, "9.0.98").status == AFFECTED
+
+
+# ─── a bare major version and a branch bound ─────────────────────────────────
+#
+# Mozilla, as a CNA, writes Firefox and Thunderbird records in one shape: one
+# `unaffected` span per branch, from the fix to the end of the branch, no
+# affected range and no `defaultStatus`. The current branch starts at a bare
+# major ("160") and every other one ends at a branch bound ("115.*"). The Linux
+# CNA writes `5.10.*` the same way. The CVE JSON 5 schema defines the `*`: "The
+# usual version syntax is expanded to allow a pattern to end in an asterisk
+# `(*)`, indicating an arbitrarily large number in the version ordering. For
+# example, `{version: 1.0 lessThan: 1.*}` would describe the entire 1.X branch".
+
+FIREFOX = {"vendor": "Mozilla", "product": "Firefox", "versions": [
+    {"version": "115.45", "lessThanOrEqual": "115.*", "status": "unaffected", "versionType": "rpm"},
+    {"version": "153.7", "lessThanOrEqual": "153.*", "status": "unaffected", "versionType": "rpm"},
+    {"version": "160", "lessThanOrEqual": "*", "status": "unaffected", "versionType": "rpm"}]}
+THUNDERBIRD = {"vendor": "Mozilla", "product": "Thunderbird", "versions": [
+    {"version": "153.7", "lessThanOrEqual": "153.*", "status": "unaffected", "versionType": "rpm"},
+    {"version": "160", "lessThanOrEqual": "*", "status": "unaffected", "versionType": "rpm"}]}
+MOZILLA = {"cna": "mozilla", "affected": [FIREFOX, THUNDERBIRD]}
+
+
+def mozilla(product: str, version: str):
+    return judge({"id": "CVE-2026-00002", "configurations": [], "cna_statement": MOZILLA},
+                 version=version, vendor="mozilla", cpe_product=product)
+
+
+def inside(span: dict, version: str) -> bool | None:
+    """Whether one `unaffected` span contains the version: True, False, or
+    None when the two cannot be ordered. With no `defaultStatus`, a version
+    outside it is "not evaluable" for want of a statement, and one that cannot
+    be ordered against it is "not evaluable" saying so."""
+    statement = {"cna": "mozilla", "affected": [{"vendor": "Mozilla", "product": "Firefox",
+                                                 "versions": [{"status": "unaffected", **span}]}]}
+    verdict = judge({"id": "CVE-2026-00003", "configurations": [], "cna_statement": statement},
+                    version=version, vendor="mozilla", cpe_product="firefox")
+    if verdict.status == NOT_AFFECTED:
+        return True
+    assert verdict.status == NOT_EVALUABLE
+    return None if "cannot be compared" in verdict.reason else False
+
+
+@pytest.mark.parametrize("span, version, expected", [
+    ({"version": "160", "lessThanOrEqual": "*"}, "161.0.1", True),
+    ({"version": "160", "lessThanOrEqual": "*"}, "159.0.2", False),
+    ({"version": "0", "lessThanOrEqual": "160"}, "161.0.1", False),
+    ({"version": "160"}, "159.0.2", False),
+    ({"version": "160"}, "160.0.0", True),
+    # A bare number as wide as the other side's major only.
+    ({"version": "5", "lessThanOrEqual": "*"}, "2024.1.2", None),
+    ({"version": "0", "lessThanOrEqual": "2024"}, "5.1.2", None),
+    ({"version": "16.0.14334.20906", "lessThanOrEqual": "*"}, "2010", None),
+    ({"version": "0", "lessThan": "16.0.14334.20906"}, "2010", None),
+    ({"version": "2.07", "lessThanOrEqual": "*"}, "16.0.14334.20918", None),
+])
+def test_a_bare_major_version_is_a_version_of_the_same_scheme(span, version, expected):
+    assert inside(span, version) is expected
+
+
+@pytest.mark.parametrize("version, expected", [
+    ("115.45", True), ("115.99.3", True), ("115.45.0.1", True),
+    ("115", False), ("115.44", False), ("116.0", False), ("161.0.1", False),
+    ("16.0.14334.20906", None),
+])
+def test_a_branch_bound_is_every_version_of_the_branch(version, expected):
+    assert inside({"version": "115.45", "lessThanOrEqual": "115.*"}, version) is expected
+
+
+@pytest.mark.parametrize("version, expected", [
+    ("115.45", True), ("115.99.3", True), ("116.0", False), ("115.44", False),
+])
+def test_less_than_a_branch_bound_is_the_whole_branch_too(version, expected):
+    """The schema's own example of `N.*` is a `lessThan`: `1.*` is an
+    arbitrarily large 1.x, so nothing in the branch reaches it."""
+    assert inside({"version": "115.45", "lessThan": "115.*"}, version) is expected
+
+
+def test_a_branch_bound_of_two_components_keeps_to_its_branch():
+    """The Linux CNA's shape: `5.10.*` is every 5.10.x, and 5.15 is not one."""
+    span = {"version": "5.10.275", "lessThanOrEqual": "5.10.*"}
+
+    assert inside(span, "5.10.280") is True
+    assert inside(span, "5.10.274") is False
+    assert inside(span, "5.15.1") is False
+    assert inside(span, "5.10") is False
+
+
+def test_a_letter_after_the_prefix_stays_in_the_branch():
+    """1.1.1w is a release of 1.1.1, not past it."""
+    assert inside({"version": "1.1.1a", "lessThanOrEqual": "1.1.1.*"}, "1.1.1w") is True
+    assert inside({"version": "1.1.1a", "lessThanOrEqual": "1.1.1.*"}, "1.1.2") is False
+
+
+@pytest.mark.parametrize("product, version", [
+    ("firefox", "161.0.1"), ("firefox", "160"), ("firefox", "160.0.2"), ("firefox", "115.45"),
+    ("firefox", "115.50.1"), ("firefox", "153.7.0"), ("thunderbird", "161.0"), ("thunderbird", "153.9"),
+])
+def test_a_version_mozilla_states_is_fixed_is_not_affected(product, version):
+    verdict = mozilla(product, version)
+
+    assert verdict.status == NOT_AFFECTED
+    assert f"states {version} is not affected" in verdict.reason
+
+
+@pytest.mark.parametrize("product, version", [
+    ("firefox", "159.0"), ("firefox", "115.40"), ("firefox", "153.6.1"), ("firefox", "128.0"),
+    ("thunderbird", "115.50"),
+])
+def test_a_version_mozilla_says_nothing_about_stays_not_evaluable(product, version):
+    """Mozilla does not say these are affected either, and nothing here may
+    invent it: no affected range, no `defaultStatus`."""
+    verdict = mozilla(product, version)
+
+    assert verdict.status == NOT_EVALUABLE
+    assert "cannot be compared" not in verdict.reason
