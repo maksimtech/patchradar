@@ -138,6 +138,16 @@ installed version is a release: a release is at or after X-M1 exactly when it
 is at or after X, and before X-M1 exactly when it is before X. An installed
 pre-release is not a version the ranges are compared with.
 
+A bound that ends in `*` is a whole branch, as the CVE JSON 5 schema defines
+it ("an arbitrarily large number in the version ordering"): `115.45` up to
+`115.*` is every 115.x from 115.45 on, with `lessThan` and `lessThanOrEqual`
+alike, and a version is past it only when its leading numbers are past `115`.
+Mozilla's CNA writes one such span per branch, and the Linux CNA writes
+`5.10.*`. The current branch starts at a bare major, `160`: a bare number is
+a major version of the same scheme when it is as wide as the first component
+of the other side, so `160` orders against `161.0.1` and `2010` does not
+against `16.0.14334.20906`.
+
 "Not evaluable" never becomes "not affected": for a security tool an answer it
 cannot give is not an absolution.
 

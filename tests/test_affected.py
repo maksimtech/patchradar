@@ -198,6 +198,33 @@ def test_versions_of_one_scheme_compare_whatever_their_length(span, version, exp
     assert span.contains(version) is expected
 
 
+# ── a bare major version ────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("span, version, expected", [
+    # Mozilla's CNA writes the start of the current branch as "160".
+    (Range(start="160"), "161.0.1", True),
+    (Range(end="160"), "161.0.1", False),
+    (Range(start="160"), "159.0.2", False),
+])
+def test_a_bare_major_version_orders_against_a_full_one(span, version, expected):
+    assert span.comparable(version) is True
+    assert span.contains(version) is expected
+
+
+@pytest.mark.parametrize("span, version", [
+    (Range(start="5"), "2024.1.2"),                # a small major against a year
+    (Range(end="2024"), "5.1.2"),                  # a year against a small major
+    (Range(start="16.0.14334.20906"), "2010"),     # Office 2010 is not after build 16
+    (Range(end="16.0.14334.20906"), "2010"),
+])
+def test_a_bare_number_of_another_width_stays_another_scheme(span, version):
+    """A bare number is a major version only as wide as the other side's
+    first component: without that, 2010 > 16 and a range that starts at an
+    Office build would contain Office 2010."""
+    assert span.comparable(version) is False
+    assert span.contains(version) is False
+
+
 # ── the score ───────────────────────────────────────────────────────────────
 
 def test_the_severity_is_derived_when_the_payload_omits_it():

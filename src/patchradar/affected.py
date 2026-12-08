@@ -70,6 +70,11 @@ _NOT_A_VERSION = {"*", "-", ""}
 # So must `8.9` against `8.9.6.4`: a shared major version is one scheme however
 # many components either side writes, and refusing it answered "not affected"
 # for a version older than the fix.
+# A bare number is the exception: "160" against "161.0.1" is a major version
+# against a release of the same product, as Mozilla's CNA writes the start of a
+# branch. It counts as one scheme only when it is as wide as the other side's
+# first component, so a year (2010) against an Office build (16.0...) or a small
+# major (5) against a year-based version (2024.1.2) stays another scheme.
 _SCHEME_TOLERANCE = 1
 
 
@@ -103,8 +108,16 @@ def orderable(version: str) -> bool:
     return _parts(version) is not None
 
 
+def _bare_major(left: _Version, right: _Version) -> bool:
+    """One side is a bare number ("160") as wide as the other's first component ("161.0.1")."""
+    if len(left) != 1 and len(right) != 1:
+        return False
+    return len(str(left[0][0])) == len(str(right[0][0]))
+
+
 def _comparable(left: _Version, right: _Version) -> tuple[_Version, _Version] | None:
-    if abs(len(left) - len(right)) > _SCHEME_TOLERANCE and left[0][0] != right[0][0]:
+    if (abs(len(left) - len(right)) > _SCHEME_TOLERANCE and left[0][0] != right[0][0]
+            and not _bare_major(left, right)):
         return None
     width = max(len(left), len(right))
     zero = ((0, ""),)
@@ -618,6 +631,12 @@ _PRE_RELEASE = re.compile(r"^(\d+(?:\.\d+)*)[-.](?:alpha|beta|pre|dev|rc|m|a|b)\
 # A range's `version` that means "from the first one", with `lessThan` beside it.
 _FROM_THE_FIRST = {"0", "*"}
 
+# An end that is a whole branch: `115.*`, `5.10.*`. The CVE JSON 5 schema
+# defines it: a version pattern may end in `*`, "indicating an arbitrarily large
+# number in the version ordering", so `{version: 1.0, lessThan: 1.*}` is the
+# entire 1.x branch from 1.0 on, with `lessThan` and `lessThanOrEqual` alike.
+_BRANCH = re.compile(r"^(\d+(?:\.\d+)*)\.\*$")
+
 
 def _name(text: str) -> str:
     """A vendor or product name reduced to words joined by `_`, the way CPE
@@ -678,6 +697,12 @@ def _bound(text: object) -> tuple[_Version | None, bool]:
     return parts, False
 
 
+def _branch(end: object) -> _Version | None:
+    """The prefix of a branch bound (`115.*` -> 115), or None when the end is not one."""
+    found = _BRANCH.match(end.strip()) if isinstance(end, str) else None
+    return _parts(found.group(1)) if found else None
+
+
 def _within(have: _Version, span: dict) -> bool | None:
     """Whether one of the CNA's version entries contains the version: True,
     False, or None when it cannot be told (another scheme, git commits)."""
@@ -690,7 +715,17 @@ def _within(have: _Version, span: dict) -> bool | None:
         pair = _comparable(have, exact) if exact is not None else None
         return None if pair is None else pair[0] == pair[1]
     undecided = False
-    if end != "*":
+    prefix = _branch(end)
+    if prefix is not None:
+        # Past the branch only when the leading numbers are past its prefix:
+        # 115.99.3 is in 115.*, 116.0 is not, 115 itself is 115.0, and 1.1.1a
+        # is in 1.1.1.*.
+        numbers = [number for number, _ in have] + [0] * len(prefix)
+        if _comparable(have, prefix) is None:
+            undecided = True
+        elif numbers[:len(prefix)] > [number for number, _ in prefix]:
+            return False
+    elif end != "*":
         limit, pre_release = _bound(end)
         # `<= 11.0.0-M3` holds for a release exactly when `< 11.0.0` does
         inclusive = "lessThan" not in span and not pre_release
