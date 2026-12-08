@@ -17,6 +17,10 @@ che il fornitore è in grado di dare, non un attestato di conformità.
 
 - Dipendenze dichiarate in `pyproject.toml`; risoluzione completa in `uv.lock`. La CI
   (workflow Quality) fallisce se `uv.lock` non corrisponde più a `pyproject.toml`.
+  L'immagine Docker installa le versioni di `uv.lock` con i loro hash
+  (`pip install --require-hashes`), senza risolvere di nuovo gli intervalli di
+  `pyproject.toml`, e la costruzione si ferma se il lock non soddisfa PatchRadar
+  (`pip check`); lo controlla `tests/test_docker_contract.py`.
 - Ogni release su GitHub porta in allegato due SBOM in formato CycloneDX 1.5:
   quella dell'immagine Docker, pacchetti di sistema inclusi, e quella dell'ambiente
   Python del pacchetto installato da sorgente (vedi la tabella al punto 6).
@@ -250,7 +254,8 @@ dal 2026-11-17 leggeva anche `uv.lock`, solo per gli aggiornamenti di sicurezza.
 
 Dal 2026-11-24 quel file non c'è più: gli aggiornamenti li chiede Renovate
 (`.github/renovate.json`), come in apkradar. Ogni giovedì le dipendenze Python, `uv.lock`,
-le GitHub Actions e l'immagine di base, prese almeno 14 giorni dopo l'uscita (la regola è
+le GitHub Actions, l'immagine di base e l'immagine di uv con cui si costruisce l'immagine
+Docker, prese almeno 14 giorni dopo l'uscita (la regola è
 anche in `uv`, `[tool.uv] exclude-newer`); gli aggiornamenti per una vulnerabilità nota
 arrivano subito, senza attesa. I limiti inferiori in `pyproject.toml` si alzano a mano, e
 la versione di Python dell'immagine e della matrice non la cambia nessun bot.
