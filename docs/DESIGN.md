@@ -19,7 +19,9 @@ scheduler and no notification inside PatchRadar.
 
 NVD, MSRC and CISA KEV answer every scan; VulDB only with `VULDB_API_KEY`; the
 Debian Security Tracker on a scan started from the web UI. FIRST EPSS finds
-nothing on its own: it scores the CVEs the sources returned. A source that
+nothing on its own: it scores the CVEs the sources returned. Nor does CVE.org:
+for an entry that can be judged, it is asked for the CNA's record of each CVE
+NVD has not analysed yet (§5.3). A source that
 fails makes the scan *incomplete*, and only a scan every queried source answered
 may say "no CVEs found".
 
@@ -91,7 +93,8 @@ name is judged against the installed version with NVD's own `configurations`:
   version of this product is not among them.
 - **not evaluable** — anything that cannot be decided: NVD has not yet stated
   which products the CVE affects (no `configurations`, the usual state of a CVE
-  for weeks after publication), NVD could not be asked about a CVE that came
+  for weeks after publication) and the CNA's record does not decide it either
+  (below), NVD could not be asked about a CVE that came
   from KEV or MSRC alone, or NVD's versions belong to another scheme than the
   installed one (`2.07` against `16.0.14334`). Also a CVE whose range contains
   the version only under a condition the watchlist cannot confirm, which the
@@ -106,6 +109,34 @@ A CVE that reached the scan only through KEV or MSRC, which carry no
 `cpeMatch`, is looked up in NVD by id (`cveId=`) for an entry that can be judged,
 and NVD's record is merged in — configurations and score with it. Paced like
 every request to NVD; an entry matched by name costs no lookup.
+
+A CVE NVD has not analysed yet (`configurations` empty) is judged on the record
+of the CNA that published it, often the vendor itself, which CVE.org serves as
+CVE JSON 5 (`https://cveawg.mitre.org/api/cve/<id>`; one request per CVE, paced
+as a keyless client is at NVD, nothing but the id in the path). Once NVD has
+analysed the CVE, NVD's verdict stands. The CNA's record is less regular than
+NVD's, so it is read cautiously (`affected.judge_cna`):
+
+- an `affected` entry is the watched product's when its `cpes` (2.3 or 2.2
+  form) name the same vendor and product — and, when they name a version, one
+  that takes in the installed one: `enterprise_linux:9` for 9.4 — or, without
+  `cpes`, when its vendor and its product less the vendor's words are the CPE's:
+  "Apache Tomcat" is `tomcat`, "Apache Tomcat Native" is not;
+- **affected** when an `affected` range contains the version; "fixed in X" only
+  with `lessThan: X`, as only `versionEndExcluding` gives one at NVD;
+- **not affected** only when the vendor says so for that version: an
+  `unaffected` range contains it, or no range does under
+  `defaultStatus: unaffected`;
+- **not evaluable** otherwise: no entry names the product (never an
+  absolution), `unknown` covers the version, the versions are git commits or of
+  another scheme, there is no `defaultStatus` (CVE JSON 5 reads that as
+  unknown), or the watched CPE names an update or edition, which the record has
+  no field for.
+
+A pre-release bound (`9.0.0.M1`, `10.1.0-M1`) stands for its release when the
+installed version is a release: a release is at or after X-M1 exactly when it
+is at or after X, and before X-M1 exactly when it is before X. An installed
+pre-release is not a version the ranges are compared with.
 
 "Not evaluable" never becomes "not affected": for a security tool an answer it
 cannot give is not an absolution.

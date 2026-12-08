@@ -115,6 +115,24 @@ def epss_offline_by_default(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def cve_org_offline_by_default(monkeypatch):
+    """Give every test a CVE.org that has no record of anything, without a request.
+
+    As with EPSS: a scan of an entry with a version and a CPE asks CVE.org about
+    every CVE NVD has not analysed yet, and the recordings many tests answer NVD
+    with contain such CVEs. Those tests are about NVD, so CVE.org answers them
+    with nothing, which is what a CVE without a CNA statement looks like.
+    `tests/test_cve_org.py` overrides this fixture to get the requests back.
+    """
+    from patchradar import cve_org
+
+    async def knows_nothing(cve_ids, **kwargs):
+        return {}, 0, None
+
+    monkeypatch.setattr(cve_org, "statements_for", knows_nothing)
+
+
+@pytest.fixture(autouse=True)
 def reset_msrc_documents():
     """Isolate the process-wide MSRC document cache between tests.
 
@@ -163,6 +181,11 @@ def _no_rate_limit_pacing(monkeypatch):
     # And no request on record from the previous test: the pacing now reaches
     # across calls, so a test that counts waits must start from nothing.
     monkeypatch.setattr(nvd, "_last_request_at", None)
+    # CVE.org is paced the same way, and the same goes for it
+    from patchradar import cve_org
+
+    monkeypatch.setattr(cve_org, "_pace", no_wait)
+    monkeypatch.setattr(cve_org, "_last_request_at", None)
 
 
 @pytest.fixture(autouse=True)

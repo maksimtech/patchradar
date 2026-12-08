@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from urllib.parse import unquote
 
 from patchradar.collectors.nvd import CVSS_METRIC_KEYS, scoring_entry
 from patchradar.cpe import WILDCARDS, Cpe, split_fields
@@ -566,6 +567,12 @@ def judge(record: dict, *, version: str, vendor: str, cpe_product: str,
     if configurations is None:
         return Verdict(NOT_EVALUABLE, "NVD's record of it was not part of this scan")
     if not isinstance(configurations, list) or not configurations:
+        # NVD has not analysed it yet: the CNA's own record, when the scan
+        # brought it (cve_org.py), is what there is to go on.
+        statement = record.get("cna_statement")
+        if isinstance(statement, dict):
+            return judge_cna(statement, version=version, vendor=vendor, cpe_product=cpe_product,
+                             watched=watched)
         return Verdict(NOT_EVALUABLE, "NVD has not yet stated which products it affects")
 
     spans, excluded = _ranges({"configurations": configurations}, vendor, cpe_product, watched)
@@ -594,6 +601,194 @@ def judge(record: dict, *, version: str, vendor: str, cpe_product: str,
                                  f"{version} is not among them")
 
 
+# ─── The CNA's statement, while NVD has not analysed the CVE ─────────────────
+#
+# CVE JSON 5 (`containers.cna.affected`), as CVE.org serves it. Vendor and
+# product are free text there, sometimes with CPEs beside them, and each version
+# entry has a status of its own; `defaultStatus` covers the versions no entry
+# names, and CVE JSON 5 reads its absence as "unknown". The reading below only
+# concludes what the vendor stated about this product and this version.
+
+# A pre-release as a bound of a range: `9.0.0.M1`, `10.1.0-M1`, `2.0.0-rc.1`.
+# For an installed *release* it stands for its release: a release is at or
+# after X-M1 exactly when it is at or after X, and before X-M1 (or at it) exactly
+# when it is before X. An installed pre-release is not a version here at all.
+_PRE_RELEASE = re.compile(r"^(\d+(?:\.\d+)*)[-.](?:alpha|beta|pre|dev|rc|m|a|b)\.?\d*$", re.IGNORECASE)
+
+# A range's `version` that means "from the first one", with `lessThan` beside it.
+_FROM_THE_FIRST = {"0", "*"}
+
+
+def _name(text: str) -> str:
+    """A vendor or product name reduced to words joined by `_`, the way CPE
+    writes them: "Apache Tomcat" → apache_tomcat, `notepad\\+\\+` → notepad."""
+    return re.sub(r"[^a-z0-9]+", "_", text.replace("\\", "").lower()).strip("_")
+
+
+def _cpe_names(text: str) -> tuple[str, str, str] | None:
+    """(vendor, product, version) of a CPE in either the 2.3 or the 2.2 form."""
+    if text.startswith("cpe:2.3:"):
+        fields = split_fields(text)
+        return (fields[3], fields[4], fields[5]) if len(fields) >= 6 else None
+    if text.startswith("cpe:/"):
+        parts = [unquote(part) for part in text[len("cpe:/"):].split(":")]
+        return (parts[1], parts[2], parts[3] if len(parts) > 3 else "*") if len(parts) >= 3 else None
+    return None
+
+
+def _covers(cpe_version: str, version: str) -> bool:
+    """Whether the version a CPE names takes in the installed one: any version
+    for `*`, and `9` for 9.4 — Red Hat names RHEL by its major version."""
+    return cpe_version in WILDCARDS or version == cpe_version or version.startswith(cpe_version + ".")
+
+
+def _names_the_product(entry: dict, vendor: str, product: str, version: str) -> bool:
+    """Whether an `affected` entry is about the watched vendor and product.
+
+    By its `cpes` when it has any, and then only by them. Otherwise by name:
+    the vendor's text has to be the CPE's vendor (or contain it as a word), and
+    the product, less the vendor's words in front, the CPE's product: "Apache
+    Tomcat" is tomcat, "Apache Tomcat Native" is not.
+    """
+    cpes = [text for text in entry.get("cpes") or [] if isinstance(text, str)]
+    if cpes:
+        return any(found is not None and _name(found[0]) == _name(vendor)
+                   and _name(found[1]) == _name(product) and _covers(found[2], version)
+                   for found in map(_cpe_names, cpes))
+    said_vendor, said_product = entry.get("vendor"), entry.get("product")
+    if not isinstance(said_vendor, str) or not isinstance(said_product, str):
+        return False
+    vendor_words = _name(said_vendor).split("_")
+    if _name(vendor) not in {_name(said_vendor), *vendor_words} \
+            and _name(vendor).replace("_", "") != _name(said_vendor).replace("_", ""):
+        return False
+    product_words = _name(said_product).split("_")
+    while len(product_words) > 1 and product_words[0] in vendor_words:
+        product_words.pop(0)
+    return _name(product) in {_name(said_product), "_".join(product_words)}
+
+
+def _bound(text: object) -> tuple[_Version | None, bool]:
+    """The bound as a version, and whether it was a pre-release read as its release."""
+    parts = _parts(text)
+    if parts is None and isinstance(text, str):
+        found = _PRE_RELEASE.match(text.strip())
+        if found:
+            return _parts(found.group(1)), True
+    return parts, False
+
+
+def _within(have: _Version, span: dict) -> bool | None:
+    """Whether one of the CNA's version entries contains the version: True,
+    False, or None when it cannot be told (another scheme, git commits)."""
+    if span.get("versionType") == "git":
+        return None
+    start = span.get("version")
+    end = span.get("lessThan", span.get("lessThanOrEqual"))
+    if end is None:
+        exact = _parts(start)
+        pair = _comparable(have, exact) if exact is not None else None
+        return None if pair is None else pair[0] == pair[1]
+    undecided = False
+    if end != "*":
+        limit, pre_release = _bound(end)
+        # `<= 11.0.0-M3` holds for a release exactly when `< 11.0.0` does
+        inclusive = "lessThan" not in span and not pre_release
+        pair = _comparable(have, limit) if limit is not None else None
+        if pair is None:
+            undecided = True
+        elif pair[0] > pair[1] or (not inclusive and pair[0] == pair[1]):
+            return False
+    if start not in _FROM_THE_FIRST:
+        limit, _ = _bound(start)
+        pair = _comparable(have, limit) if limit is not None else None
+        if pair is None:
+            undecided = True
+        elif pair[0] < pair[1]:
+            return False
+    return None if undecided else True
+
+
+def _stated(span: dict) -> str:
+    start, end = span.get("version"), span.get("lessThan", span.get("lessThanOrEqual"))
+    if end is None:
+        return f"only {start}"
+    bounds = [] if start in _FROM_THE_FIRST else [f">= {start}"]
+    if end != "*":
+        bounds.append(f"{'<' if 'lessThan' in span else '<='} {end}")
+    return " and ".join(bounds) or "every version"
+
+
+def _entry_verdict(entry: dict, have: _Version, version: str, cna: str) -> Verdict:
+    """The verdict one `affected` entry of the CNA gives for the version."""
+    spans = [span for span in entry.get("versions") or [] if isinstance(span, dict)]
+    says = f"{cna}, the CNA,"
+    pending = "NVD has not analysed it yet"
+    doubt: str | None = None
+    cleared = False
+    for span in spans:
+        status, inside = span.get("status"), _within(have, span)
+        if status == "affected" and inside:
+            end = span.get("lessThan")
+            if end is not None and end != "*":
+                return Verdict(AFFECTED, f"{says} states the fix is in {end}; {pending}", end)
+            if span.get("lessThanOrEqual") not in (None, "*"):
+                return Verdict(AFFECTED, f"last affected version {span['lessThanOrEqual']} according to "
+                                         f"{says} which does not state which release fixed it; {pending}")
+            return Verdict(AFFECTED, f"{says} lists {version} as affected ({_stated(span)}) and states "
+                                     f"no fixed version; {pending}")
+        if status == "unaffected" and inside:
+            cleared = True
+        elif status not in ("affected", "unaffected") and inside is not False:
+            doubt = doubt or f"{says} states it does not know whether {version} is affected; {pending}"
+        elif inside is None:
+            doubt = doubt or (f"{says} states versions ({_stated(span)}) that cannot be compared "
+                              f"with {version}; {pending}")
+    if doubt is not None:
+        return Verdict(NOT_EVALUABLE, doubt)
+    if cleared:
+        return Verdict(NOT_AFFECTED, f"{says} states {version} is not affected; {pending}")
+    default = entry.get("defaultStatus")
+    stated = "; ".join(_stated(span) for span in spans if span.get("status") == "affected")
+    if default == "unaffected":
+        listed = f"the affected versions ({stated})" if stated else "no affected version"
+        return Verdict(NOT_AFFECTED, f"{says} lists {listed}; {version} is not among them. {pending}")
+    if default == "affected":
+        return Verdict(AFFECTED, f"{says} lists every version not otherwise named as affected and "
+                                 f"states no fixed version; {pending}")
+    return Verdict(NOT_EVALUABLE, f"{says} lists the affected versions ({stated or 'none'}) and does not "
+                                  f"say the others are unaffected; {pending}")
+
+
+def judge_cna(statement: dict, *, version: str, vendor: str, cpe_product: str,
+              watched: Cpe | None = None) -> Verdict:
+    """The verdict on a CVE NVD has not analysed, from its CNA's record.
+
+    `statement` is what `cve_org.statement_of` keeps: the CNA's short
+    name and its `affected` entries. Several entries may name the product: one
+    that finds the version affected decides; then one that cannot tell; only
+    when every one of them clears the version is it "not affected".
+    """
+    cna = str(statement.get("cna") or "the CNA")
+    entries = [entry for entry in statement.get("affected") or [] if isinstance(entry, dict)]
+    if watched is not None and any(watched.field(index) not in WILDCARDS for index in _FIELDS):
+        return Verdict(NOT_EVALUABLE, f"NVD has not yet stated which products it affects, and the record "
+                                      f"of {cna}, the CNA, does not tell updates or editions apart")
+    mine = [entry for entry in entries if _names_the_product(entry, vendor, cpe_product, version)]
+    if not mine:
+        return Verdict(NOT_EVALUABLE, f"NVD has not yet stated which products it affects, and the record "
+                                      f"of {cna}, the CNA, does not name {vendor}:{cpe_product}")
+    have = _parts(version)
+    if have is None:
+        return Verdict(NOT_EVALUABLE, f"{version} cannot be compared with the versions {cna}, the CNA, lists")
+    verdicts = [_entry_verdict(entry, have, version, cna) for entry in mine]
+    for status in (AFFECTED, NOT_EVALUABLE):
+        found = next((verdict for verdict in verdicts if verdict.status == status), None)
+        if found is not None:
+            return found
+    return verdicts[0]
+
+
 def mark(records: list[dict], installed: tuple[str, str, str] | None,
          watched: Cpe | None = None) -> None:
     """Give each scan record its verdict for `installed` — (version, vendor,
@@ -612,3 +807,4 @@ def mark(records: list[dict], installed: tuple[str, str, str] | None,
             record.update(verdict=verdict.status, verdict_reason=verdict.reason,
                           verdict_fixed_version=verdict.fixed_version, judged_version=version)
         record.pop("configurations", None)
+        record.pop("cna_statement", None)

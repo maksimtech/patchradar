@@ -251,11 +251,22 @@ def test_nvd_receives_the_watched_name_and_first_the_cve_ids(doc):
 
 
 @reads_source
+def test_cve_org_receives_a_cve_id_in_the_path_and_nothing_else(doc):
+    """One GET of the record's URL, built from the fixed prefix and the id:
+    no parameters, no headers, no body."""
+    calls = _get_calls("cve_org.py")
+    assert len(calls) == 1 and not calls[0].keywords
+    names = {n.id for n in ast.walk(calls[0].args[0]) if isinstance(n, ast.Name)}
+    assert names == {"CVE_ORG_API", "cve_id"}
+    assert "l'identificativo di ogni CVE che NVD non ha ancora analizzato" in doc
+
+
+@reads_source
 def test_only_the_law_fetcher_names_the_repository_in_its_user_agent(doc):
     """mailradar can say every request names the repository; here only the law
     fetcher sets a User-Agent, and the collectors send httpx's own."""
     assert "User-Agent" in (PACKAGE / "law_fetcher.py").read_text(encoding="utf-8")
-    for path in [*(PACKAGE / "collectors").glob("*.py"), PACKAGE / "epss.py"]:
+    for path in [*(PACKAGE / "collectors").glob("*.py"), PACKAGE / "epss.py", PACKAGE / "cve_org.py"]:
         assert "User-Agent" not in path.read_text(encoding="utf-8"), path.name
     assert "python-httpx" in doc
 
