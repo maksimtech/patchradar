@@ -284,3 +284,72 @@ def test_mark_takes_the_statement_off_the_record():
     assert records[0]["verdict"] == AFFECTED
     assert "cna_statement" not in records[0]
     assert "configurations" not in records[0]
+
+
+# ─── the other shapes CVE JSON 5 allows, on derived copies ───────────────────
+
+def entry(**fields) -> dict:
+    """A one-entry statement, as a CNA writing for Apache Tomcat could."""
+    return {"cna": "apache", "affected": [{"vendor": "Apache Software Foundation", "product": "Apache Tomcat",
+                                           **fields}]}
+
+
+def judged(statement: dict, version: str):
+    return judge({"id": "CVE-2026-00001", "configurations": [], "cna_statement": statement},
+                 version=version, vendor="apache", cpe_product="tomcat")
+
+
+def test_an_exact_affected_version_is_affected_and_only_that_one():
+    statement = entry(defaultStatus="unaffected", versions=[{"status": "affected", "version": "9.0.98"}])
+
+    verdict = judged(statement, "9.0.98")
+
+    assert verdict.status == AFFECTED
+    assert "lists 9.0.98 as affected (only 9.0.98)" in verdict.reason
+    assert judged(statement, "9.0.97").status == NOT_AFFECTED
+
+
+def test_an_exact_version_that_is_not_one_cannot_be_compared():
+    statement = entry(defaultStatus="unaffected", versions=[{"status": "affected", "version": "n/a"}])
+
+    verdict = judged(statement, "9.0.98")
+
+    assert verdict.status == NOT_EVALUABLE
+    assert "(only n/a) that cannot be compared" in verdict.reason
+
+
+def test_from_the_first_version_up_to_a_fix():
+    statement = entry(defaultStatus="unaffected",
+                      versions=[{"status": "affected", "version": "0", "lessThan": "9.0.99", "versionType": "semver"}])
+
+    assert judged(statement, "1.0").status == AFFECTED
+    assert judged(statement, "9.0.99").status == NOT_AFFECTED
+
+
+def test_from_a_version_onwards_with_no_end():
+    statement = entry(defaultStatus="unaffected",
+                      versions=[{"status": "affected", "version": "9.0.0", "lessThan": "*", "versionType": "semver"}])
+
+    verdict = judged(statement, "11.0.3")
+
+    assert verdict.status == AFFECTED
+    assert verdict.fixed_version is None
+    assert "(>= 9.0.0)" in verdict.reason
+    assert judged(statement, "8.5.100").status == NOT_AFFECTED
+
+
+def test_an_end_that_is_not_a_version_cannot_be_compared():
+    statement = entry(defaultStatus="unaffected",
+                      versions=[{"status": "affected", "version": "9.0.0", "lessThanOrEqual": "9.0.x"}])
+
+    assert judged(statement, "9.0.50").status == NOT_EVALUABLE
+
+
+def test_cpes_in_the_2_3_form_are_read_too():
+    statement = {"cna": "apache", "affected": [{
+        "vendor": "Apache Software Foundation", "product": "Tomcat 9",
+        "cpes": ["not a cpe", "cpe:2.3:a:apache", "cpe:2.3:a:apache:tomcat:*:*:*:*:*:*:*:*"],
+        "defaultStatus": "unaffected",
+        "versions": [{"status": "affected", "version": "9.0.0", "lessThanOrEqual": "9.0.98"}]}]}
+
+    assert judged(statement, "9.0.98").status == AFFECTED

@@ -36,6 +36,8 @@ NVD_EMPTY = json.loads((FIXTURES / "nvd_no_results.json").read_text(encoding="ut
 TOMCAT_CPE = "cpe:2.3:a:apache:tomcat"
 CVE_ID = "CVE-2025-24813"
 CVE_URL = cve_org.CVE_ORG_API + CVE_ID
+# Taken before conftest replaces it for every test
+REAL_PACE = cve_org._pace
 
 NVD_UNANALYSED = {
     "resultsPerPage": 1, "startIndex": 0, "totalResults": 1, "format": "NVD_CVE", "version": "2.0",
@@ -208,3 +210,61 @@ async def test_the_api_lists_cve_org_refusing_among_its_errors():
         await api_main._scan_one("tomcat", 7, errors, entry, {})
 
     assert {"software": "tomcat", "source": "CVE.org", "reason": "server_error", "status": 503} in errors
+
+
+async def test_an_answer_that_is_not_json_is_a_bad_payload():
+    with respx.mock() as router:
+        router.get(CVE_URL).mock(return_value=httpx.Response(200, text="<html>maintenance</html>"))
+        found, unasked, failure = await cve_org.statements_for([CVE_ID])
+
+    assert (found, unasked) == ({}, 1)
+    assert (failure.source, failure.reason) == ("CVE.org", "bad_payload")
+
+
+async def test_a_record_with_no_statement_gives_nothing():
+    rejected = {"cveMetadata": {"cveId": CVE_ID, "state": "REJECTED"},
+                "containers": {"cna": {"rejectedReasons": []}}}
+    with respx.mock() as router:
+        router.get(CVE_URL).mock(return_value=httpx.Response(200, json=rejected))
+        assert await cve_org.statements_for([CVE_ID]) == ({}, 0, None)
+
+
+def test_a_statement_needs_a_cna_container():
+    assert cve_org.statement_of([]) is None
+    assert cve_org.statement_of({"containers": {}}) is None
+
+
+async def test_a_request_long_after_the_last_one_waits_for_nothing(monkeypatch):
+    waited: list[float] = []
+
+    async def write_down(seconds):
+        waited.append(seconds)
+
+    clock = iter([0.0, 100.0, 100.0])
+    monkeypatch.setattr(cve_org, "_monotonic", lambda: next(clock))
+    with respx.mock() as router:
+        router.get(url__startswith=cve_org.CVE_ORG_API).mock(return_value=httpx.Response(404))
+        await cve_org.statements_for(["CVE-2026-00001", "CVE-2026-00002"], wait=write_down)
+
+    assert waited == []
+
+
+async def test_the_wait_is_spent_sleeping(monkeypatch):
+    slept: list[float] = []
+
+    async def fake_sleep(seconds):
+        slept.append(seconds)
+
+    monkeypatch.setattr(cve_org.asyncio, "sleep", fake_sleep)
+    await REAL_PACE(2.5)
+
+    assert slept == [2.5]
+
+
+async def test_with_nothing_nvd_left_unanalysed_nobody_is_asked():
+    records = [{"id": CVE_ID, "configurations": [{"nodes": []}]}]
+    with respx.mock(assert_all_called=False) as router:
+        anything = router.route().mock(return_value=httpx.Response(200, json=TOMCAT_CNA))
+        assert await cve_org.with_cna_statements(records) == (records, 0, None)
+
+    assert anything.call_count == 0
