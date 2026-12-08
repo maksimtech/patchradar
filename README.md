@@ -26,7 +26,7 @@ Scans run when you start one — `patchradar scan`, or **Scan** in the web UI. T
 - 🔍 **On-demand CVE scans** — `patchradar scan` queries NVD, MSRC and CISA KEV; a scan from the web UI (`POST /api/scan`) also queries the Debian Security Tracker
 - 🎯 **Ranked by what is actually a threat** — CISA KEV for observed exploitation, FIRST EPSS for the 30-day forecast, CVSS only to break the tie
 - 📋 **Personal watchlist** — add any software you want to monitor
-- 🎯 **Judged against what is installed** — with `--version` and `--cpe`, each CVE is *affected*, *not affected* or *not evaluable*, from NVD's own list of affected versions, and the scan says which update closes how many
+- 🎯 **Judged against what is installed** — with `--version` and `--cpe`, each CVE is *affected*, *not affected* or *not evaluable*, from NVD's own list of affected versions (or, while NVD has not analysed a CVE, from the record of the CNA that published it), and the scan says which update closes how many
 - 🎨 **Beautiful web UI** — dark theme dashboard with charts and filters
 - 💻 **CLI first** — full command line interface for automation
 - 📊 **CVSS scoring** — color-coded severity (Critical / High / Medium / Low)
@@ -84,11 +84,15 @@ The CPE is typed by you, as NVD writes it — PatchRadar never guesses one from 
 name — and it is checked for form: `notepad++` is refused with the escaped
 `notepad\+\+` shown, because NVD would match nothing and the scan would read
 as clean. The scan then judges every CVE NVD returned with NVD's own list of
-affected versions:
+affected versions. A CVE NVD has not analysed yet is judged on the record of the
+CNA that published it, often the vendor itself (Apache for Tomcat), which
+PatchRadar asks CVE.org for; NVD's list takes over once NVD has one:
 
 - **affected** — listed in the table, with "fixed in X" only where NVD states it;
 - **not evaluable** — NVD has not yet said which products the CVE affects (the
-  usual state for weeks after publication), NVD could not be asked about a CVE
+  usual state for weeks after publication) and the CNA's record does not settle
+  it — it names the product otherwise, says "unknown" for the version, or does
+  not say the versions it leaves out are unaffected — NVD could not be asked about a CVE
   that came from KEV or MSRC alone — those are looked up in NVD by id — NVD's
   versions belong to another scheme, or NVD lists the version only on another
   platform (Chrome on Android) or for an update or edition the CPE does not name
@@ -233,6 +237,7 @@ two is not the same as a complete scan.
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known exploited vulnerabilities | ✅ Active |
 | [VulDB](https://vuldb.com) | Independent vulnerability database | ✅ Active with `VULDB_API_KEY`; without it a scan says once that VulDB was not asked |
 | [FIRST EPSS](https://www.first.org/epss/) | Exploitation forecast (enrichment) | ✅ Active |
+| [CVE.org](https://www.cve.org) | The CNA's record of a CVE NVD has not analysed yet (verdict by version) | ✅ Active for entries with a version and a CPE |
 
 KEV answers a different question from the others. They report what has been
 published about a package; KEV reports what is **being exploited right now**,

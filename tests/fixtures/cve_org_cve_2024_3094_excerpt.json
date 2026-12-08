@@ -1,0 +1,99 @@
+{
+  "_derived": "Recorded from https://cveawg.mitre.org/api/cve/CVE-2024-3094 on 2026-12-08. Kept verbatim: dataType, dataVersion, cveMetadata (five keys), and the CNA container's providerMetadata, title and affected. Left out: descriptions, references, metrics, problemTypes, timeline and the ADP containers. Nothing was changed.",
+  "dataType": "CVE_RECORD",
+  "dataVersion": "5.2",
+  "cveMetadata": {
+    "cveId": "CVE-2024-3094",
+    "state": "PUBLISHED",
+    "assignerShortName": "redhat",
+    "datePublished": "2024-03-29T16:51:12.588Z",
+    "dateUpdated": "2026-11-23T13:58:28.793Z"
+  },
+  "containers": {
+    "cna": {
+      "providerMetadata": {
+        "orgId": "53f830b8-0a3f-465b-8143-3b8a9948e749",
+        "shortName": "redhat",
+        "dateUpdated": "2026-11-23T13:58:28.793Z"
+      },
+      "title": "Xz: malicious code in distributed source",
+      "affected": [
+        {
+          "versions": [
+            {
+              "status": "affected",
+              "version": "5.6.0"
+            },
+            {
+              "status": "affected",
+              "version": "5.6.1"
+            }
+          ],
+          "packageName": "xz",
+          "collectionURL": "https://github.com/tukaani-project/xz",
+          "defaultStatus": "unaffected"
+        },
+        {
+          "vendor": "Red Hat",
+          "product": "Red Hat Enterprise Linux 10",
+          "collectionURL": "https://access.redhat.com/downloads/content/package-browser/",
+          "packageName": "xz",
+          "defaultStatus": "unaffected",
+          "cpes": [
+            "cpe:/o:redhat:enterprise_linux:10"
+          ]
+        },
+        {
+          "vendor": "Red Hat",
+          "product": "Red Hat Enterprise Linux 6",
+          "collectionURL": "https://access.redhat.com/downloads/content/package-browser/",
+          "packageName": "xz",
+          "defaultStatus": "unaffected",
+          "cpes": [
+            "cpe:/o:redhat:rhel_els:6"
+          ]
+        },
+        {
+          "vendor": "Red Hat",
+          "product": "Red Hat Enterprise Linux 7",
+          "collectionURL": "https://access.redhat.com/downloads/content/package-browser/",
+          "packageName": "xz",
+          "defaultStatus": "unaffected",
+          "cpes": [
+            "cpe:/o:redhat:rhel_els:7"
+          ]
+        },
+        {
+          "vendor": "Red Hat",
+          "product": "Red Hat Enterprise Linux 8",
+          "collectionURL": "https://access.redhat.com/downloads/content/package-browser/",
+          "packageName": "xz",
+          "defaultStatus": "unaffected",
+          "cpes": [
+            "cpe:/o:redhat:enterprise_linux:8"
+          ]
+        },
+        {
+          "vendor": "Red Hat",
+          "product": "Red Hat Enterprise Linux 9",
+          "collectionURL": "https://access.redhat.com/downloads/content/package-browser/",
+          "packageName": "xz",
+          "defaultStatus": "unaffected",
+          "cpes": [
+            "cpe:/o:redhat:enterprise_linux:9"
+          ]
+        },
+        {
+          "vendor": "Red Hat",
+          "product": "Red Hat JBoss Enterprise Application Platform 8",
+          "collectionURL": "https://access.redhat.com/jbossnetwork/restricted/listSoftware.html",
+          "packageName": "xz",
+          "defaultStatus": "unaffected",
+          "cpes": [
+            "cpe:/a:redhat:jboss_enterprise_application_platform:8"
+          ]
+        }
+      ]
+    }
+  }
+}

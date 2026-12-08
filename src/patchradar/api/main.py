@@ -27,6 +27,7 @@ from patchradar.collectors.nvd import with_records_for_the_rest
 from patchradar.collectors.vuldb import api_key as vuldb_api_key
 from patchradar.collectors.vuldb import fetch_cves as vuldb_fetch
 from patchradar.cpe import CpeError, parse_cpe
+from patchradar.cve_org import with_cna_statements
 from patchradar.db.database import (
     WatchEntry,
     add_to_watchlist,
@@ -525,6 +526,12 @@ async def _scan_one(sw: str, days: int, errors: list[dict], entry: WatchEntry | 
         collected, _, failure = await with_records_for_the_rest(collected, sw)
         if failure is not None:
             logger.warning("scan of %r: NVD could not be asked by id: %s", sw, failure)
+            errors.append({"software": sw, "source": failure.source,
+                           "reason": failure.reason, "status": failure.status})
+        # And what NVD has not analysed is judged on the CNA's record, as in the CLI
+        collected, _, failure = await with_cna_statements(collected)
+        if failure is not None:
+            logger.warning("scan of %r: CVE.org could not be asked: %s", sw, failure)
             errors.append({"software": sw, "source": failure.source,
                            "reason": failure.reason, "status": failure.status})
     # FIRST is asked once per package about everything the sources returned,

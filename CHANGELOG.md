@@ -12,6 +12,26 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ## [Unreleased]
 
+### Added
+
+- **A CVE NVD has not analysed yet is judged on the record of the CNA that published it.** Until
+  NVD adds its `configurations`, which takes weeks for most CVEs, every CVE found for an entry with
+  a version and a CPE was "not evaluable". The CNA, often the vendor itself (Apache for Tomcat, Red
+  Hat for its products), has already said which versions it affects, in the CVE JSON 5 record
+  CVE.org serves. For those CVEs, and only for an entry that can be judged, the scan now asks
+  `cveawg.mitre.org/api/cve/<id>` — one request per CVE, paced like a keyless client at NVD, with
+  nothing but the id — and `affected.judge_cna` reads the statement cautiously: an entry is the
+  watched product's by its `cpes` (2.3 or 2.2 form) or, without them, by a vendor and product
+  name that reduce to the CPE's ("Apache Tomcat" is `tomcat`, "Apache Tomcat Native" is not);
+  "affected" when an `affected` range contains the version, "fixed in X" only with `lessThan: X`;
+  "not affected" only where the vendor says so for that version; everything else, a product named
+  otherwise included, stays "not evaluable". A pre-release bound (`9.0.0.M1`) stands for its
+  release when the installed version is one. Once NVD has analysed the CVE, NVD's verdict stands,
+  and the reason always says when the verdict is the CNA's. CVE.org is a new host in
+  `docs/nis2-compliance.md`, and a scan that cannot reach it says so and leaves those CVEs not
+  evaluable (`tests/test_affected_cna.py`, `tests/test_cve_org.py`, recordings of CVE-2025-24813
+  and CVE-2024-3094).
+
 ### Fixed
 
 - **The Docker image installs the versions in `uv.lock`, with their hashes, as in apkradar

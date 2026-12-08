@@ -29,6 +29,7 @@ from patchradar.collectors.vuldb import SOURCE as vuldb_source
 from patchradar.collectors.vuldb import api_key as vuldb_api_key
 from patchradar.collectors.vuldb import fetch_cves as vuldb_fetch
 from patchradar.cpe import CpeError, parse_cpe
+from patchradar.cve_org import with_cna_statements
 from patchradar.db.database import (
     WatchEntry,
     add_to_watchlist,
@@ -415,9 +416,14 @@ async def _scan_target(
     # be "not evaluable", and KEV's are the ones being exploited.
     installed = entry.installed() if entry is not None else None
     unasked, lookup_failure = 0, None
+    cna_unasked, cna_failure = 0, None
     if installed is not None:
         with _status(f"[cyan]Asking NVD about what other sources found for {safe_target}...[/cyan]"):
             all_cves, unasked, lookup_failure = await with_records_for_the_rest(all_cves, target)
+        # What NVD has not analysed yet is judged on the CNA's own record,
+        # which CVE.org serves (DESIGN §5.3)
+        with _status(f"[cyan]Asking CVE.org about what NVD has not analysed for {safe_target}...[/cyan]"):
+            all_cves, cna_unasked, cna_failure = await with_cna_statements(all_cves)
     # FIRST is asked about the CVEs the scan found, in one request, after the
     # merge and before the sort: `priority` ranks on the EPSS fields, so
     # enriching after the sort would order the report on the facts it had a
@@ -464,6 +470,11 @@ async def _scan_target(
         console.print(Text(
             f"⚠️  NVD could not be asked about {unasked} CVE{'s' if unasked != 1 else ''} "
             f"from other sources ({lookup_failure}) — not evaluable for {target}", style="yellow"
+        ))
+    if cna_failure is not None:
+        console.print(Text(
+            f"⚠️  CVE.org could not be asked about {cna_unasked} CVE{'s' if cna_unasked != 1 else ''} "
+            f"NVD has not analysed ({cna_failure}) — not evaluable for {target}", style="yellow"
         ))
     if epss_failure is not None:
         console.print(
