@@ -25,10 +25,22 @@ WORKDIR /app
 ARG PATCHRADAR_SOURCE=local
 ARG PATCHRADAR_VERSION=
 
-COPY pyproject.toml README.md LICENSE /app/build/
+COPY pyproject.toml uv.lock README.md LICENSE /app/build/
 COPY src/ /app/build/src/
 
 # Install patchradar, then take the build tooling back out.
+#
+# The dependencies are uv.lock's, on both branches: `uv export` writes them with
+# their hashes, pip installs that list with `--require-hashes`, and patchradar
+# goes in after them with `--no-deps`. The ranges in pyproject.toml used to be
+# resolved here on the day of the build, and the image of 2026.50 carried 13 of
+# its 25 dependencies at another version than the lock's, which holds them under
+# the 14-day rule. `pip check` stops the build if the lock does not satisfy the
+# patchradar installed: to rebuild an old release from PyPI, build from its tag,
+# whose lock goes with it.
+#
+# uv comes from its own image, pinned to a release and its digest, as a bind
+# mount: it runs for the export and is in no layer of this image.
 #
 # A runtime image needs neither pip, setuptools nor wheel: the CMD runs
 # `patchradar serve`, the healthcheck uses urllib, and no dependency imports
@@ -45,13 +57,17 @@ COPY src/ /app/build/src/
 # `pip uninstall` is the last pip call in this file, because it removes pip. A
 # package that is not installed is a warning and not an error, so the build does
 # not depend on which of the three the base image happens to ship.
-RUN case "${PATCHRADAR_SOURCE}" in \
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d,source=/uv,target=/usr/local/bin/uv \
+    uv export --frozen --no-dev --no-emit-project --no-header --format requirements.txt --project /app/build -o /app/build/requirements.txt && \
+    pip install --no-cache-dir --root-user-action=ignore --only-binary :all: --require-hashes -r /app/build/requirements.txt && \
+    case "${PATCHRADAR_SOURCE}" in \
         local) pip wheel --no-deps --no-cache-dir --wheel-dir /app/wheel /app/build && \
-               pip install --no-cache-dir --root-user-action=ignore --only-binary :all: /app/wheel/*.whl ;; \
+               pip install --no-cache-dir --root-user-action=ignore --only-binary :all: --no-deps /app/wheel/*.whl ;; \
         pypi) test -n "${PATCHRADAR_VERSION}" || { echo "PATCHRADAR_VERSION is required with PATCHRADAR_SOURCE=pypi" >&2; exit 1; } && \
-              pip install --no-cache-dir --root-user-action=ignore --only-binary :all: "patchradar==${PATCHRADAR_VERSION}" ;; \
+              pip install --no-cache-dir --root-user-action=ignore --only-binary :all: --no-deps "patchradar==${PATCHRADAR_VERSION}" ;; \
         *) echo "PATCHRADAR_SOURCE must be 'local' or 'pypi'" >&2; exit 1 ;; \
     esac && \
+    pip check && \
     rm -rf /app/build /app/wheel && \
     pip uninstall --yes --root-user-action=ignore pip setuptools wheel
 
