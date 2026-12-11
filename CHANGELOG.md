@@ -57,6 +57,17 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Security
 
+- **CVE-2026-148636 is accepted: the Perl module it is about is not in the image.** Docker Scout
+  reported it on 2026-12-10 against Debian's `perl` 5.40.1-6+deb13u1; the flaw is in
+  CPAN::Meta::YAML, which ships in `perl-modules-5.40` and `libcpan-meta-yaml-perl`, and the image
+  has only `perl-base`. Measured in the `latest` image on amd64 and arm64 on 2026-12-11: neither
+  package is installed and no `CPAN/Meta/YAML.pm` exists. Debian marks it no-dsa for trixie.
+  Review by 2026-12-31, with the other base-image entries.
+- **glibc CVE-2026-84243 and CVE-2026-136270 needed no entry.** Docker Scout reported both on
+  2026-12-10 against libc6 2.41-12+deb13u5; Debian fixed them in 2.41-12+deb13u6 (DSA-6693-1), and
+  the `2026.50` and `latest` images were rebuilt from scratch on 2026-12-11 by a dispatch of the
+  image workflow, and carry it on both architectures.
+
 - **The two glibc entries are deleted: the published image has Debian's fix.** CVE-2026-19499
   (`strfmon()`) and CVE-2026-5435 (the resolver printing functions) were accepted on 2026-11-21
   against glibc 2.41-12+deb13u4 in the image published for 2026.49, with review on 2026-12-08. The
