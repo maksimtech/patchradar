@@ -34,6 +34,15 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Fixed
 
+- **Renovate moves the Scout binary's commit and tag with docker/scout-action, in the same pull
+  request.** The github-actions manager updates only the `uses: docker/scout-action@<sha> # vX.Y.Z`
+  line; the commit and tag that `.github/scripts/fetch_scout_binary.sh` is called with, one step
+  before it in `docker-scout.yml` and `docker.yml`, would have stayed behind, and
+  `tests/test_scout_binary.py` would have failed the Actions pull request, as it did in the other
+  Radar on 2026-12-10 (maksimtech/mailradar#229, 1.29.0 to 1.30.0). A regex manager in
+  `.github/renovate.json` reads the call as the same dependency, from the same GitHub tags, and a
+  rule puts it in the "GitHub Actions" group (`tests/test_renovate_config.py`), as in mailradar
+  (maksimtech/mailradar#231) and cookieradar (maksimtech/cookieradar#159).
 - **Mozilla's CNA records clear the versions they say are fixed (#171).** Mozilla writes one
   `unaffected` span per branch, from the fix to the end of the branch (`115.45` up to `115.*`), and
   starts the current branch at a bare major (`160`). Neither could be ordered: `160` against
