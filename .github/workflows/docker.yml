@@ -102,12 +102,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f .github/scripts/fetch_scout_binary.sh ]; then
-            bash .github/scripts/fetch_scout_binary.sh e7e2a72bf1485d10a58f30696b6c513b261ce4fa v1.29.0
+            bash .github/scripts/fetch_scout_binary.sh b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 v1.30.0
           else
             echo "::warning::this version has no fetch_scout_binary.sh; the action will download its binary itself"
           fi
       - name: Docker Scout CVE scan
-        uses: docker/scout-action@e7e2a72bf1485d10a58f30696b6c513b261ce4fa # v1.29.0
+        uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 # v1.30.0
         with:
           command: cves
           image: maksimtech/patchradar:${{ steps.version.outputs.VERSION }}
@@ -115,7 +115,7 @@ jobs:
           exit-code: false
           sarif-file: scout-results.sarif
       - name: Upload Scout SARIF
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always()
         with:
           sarif_file: scout-results.sarif
