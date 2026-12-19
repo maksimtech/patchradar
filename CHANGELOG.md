@@ -66,6 +66,14 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Security
 
+- **Two SQLite FTS5 alerts of 2026-12-19 are accepted: patchradar never reaches FTS5.**
+  CVE-2026-154739 and CVE-2026-154740 are heap overflows in SQLite's full-text search, and Debian
+  has no fix in any suite. Unlike the base-image entries of 2026-12-17, the vulnerable library is
+  installed, and patchradar uses it, through `aiosqlite`, for its own database. It creates only
+  plain tables there and runs fixed, parameterised statements: no FTS5 table, no `MATCH`, no
+  extension. Trivy reports both; Docker Scout reported them on two other Radars that morning and
+  stopped that evening, so only Trivy's are recorded. Review by 2026-12-31, with the other sqlite
+  entries.
 - **Four base-image alerts of 2026-12-17 are accepted: the code they are about is not in the
   image.** CVE-2026-151128 and CVE-2026-151129 are in Perl's Module::Load, which ships in
   `perl-modules-5.40`; the image has only `perl-base`. CVE-2026-91094 is in `dpkg-source`
