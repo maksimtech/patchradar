@@ -527,12 +527,15 @@ charmap under /usr/share/i18n to build one from.
 - From Python, setlocale(LC_ALL, ...) with "yi_US", "yi_US.CP1255", \
 "yi_US.cp1255" and "yi_US.UTF-8" all fail ("unsupported locale setting").
 - The environment: LANG=C.UTF-8 (the image's Config.Env), no LC_* or \
-LANGUAGE; setlocale(LC_ALL, "") gives C.UTF-8, codeset UTF-8. Even a LANG \
-set to yi_US by whoever starts the container would name a locale that is not \
-there.
+LANGUAGE; setlocale(LC_ALL, "") gives C.UTF-8, codeset UTF-8.
 - The code: nothing in src, scripts or tools calls setlocale, and no .py \
-file under site-packages does. The interpreter's own setlocale(LC_CTYPE, "") \
-at start-up reads the environment above, so it selects C.UTF-8.
+file under site-packages does.
+- CPython itself calls setlocale(LC_CTYPE, "") at start-up and reads the \
+environment, so whoever starts the container chooses the locale. With \
+LC_ALL=yi_US and yi_US.CP1255 the locale is not found, because it is not \
+installed: LC_CTYPE stays C and CODESET ANSI_X3.4-1968 (measured from Python, \
+setlocale(LC_CTYPE, None) and nl_langinfo(CODESET), on amd64 and arm64). This \
+holds as long as nobody adds yi_US to the image.
 The iconv converters CP1255.so and CP1258.so are in gconv. The flaw as Debian \
 describes it is in the MB_CUR_MAX of a selected locale, not in iconv, and \
 nothing in patchradar converts to those charsets.

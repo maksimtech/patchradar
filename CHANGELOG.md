@@ -71,9 +71,11 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   for CP1255, the charset of the yi_US locale, and a buffer sized with it can overflow. Debian marks
   it no-dsa for trixie, with no point update marked on 2026-12-22, and has fixed it in sid and
   forky. Measured on amd64 and arm64 as `patchradar`: the image has only the C, C.utf8 and POSIX
-  locales, `setlocale` to yi_US fails, `LANG` is C.UTF-8 (which is what the interpreter's own
-  start-up `setlocale` reads), and no Python code of patchradar or of its dependencies calls
-  `setlocale`. Review by 2027-03-31.
+  locales, `setlocale` to yi_US fails, `LANG` is C.UTF-8, and no Python code of patchradar or of
+  its dependencies calls `setlocale`. The interpreter's own start-up `setlocale` reads the
+  environment; with `LC_ALL=yi_US` and `yi_US.CP1255` the locale is not found, because it is not
+  installed, so `LC_CTYPE` stays C and the codeset ANSI_X3.4-1968. That holds as long as nobody
+  adds yi_US to the image. Review by 2027-03-31.
 - **The accepted findings due on 2026-12-31 are reviewed, one by one, and three are deleted.**
   Every entry was checked against the Debian security tracker and against the published image
   (2026.50, the same as `latest`, on amd64 and arm64) on 2026-12-22, and its reason now says what
