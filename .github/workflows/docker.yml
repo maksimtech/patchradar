@@ -35,13 +35,14 @@ jobs:
 
       # An image tag and a step output: a release (CalVer, no v), or nothing. A
       # newline in a dispatch input would have added outputs and image tags (#141).
+      # The pattern is RELEASE_TAG of scripts/calver.py (tests/test_version_rule.py).
       - name: Extract version
         id: version
         env:
           RAW: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
         run: |
           VERSION="${RAW#v}"
-          if [[ ! "$VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+          if [[ ! "$VERSION" =~ ^[0-9]{4}\.[1-9][0-9]*(\.[1-9][0-9]*)?$ ]]; then
             printf '::error::not a release tag: %q\n' "$RAW"
             exit 1
           fi

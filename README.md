@@ -280,7 +280,9 @@ CVE it found, ranked without the forecast and saying so.
 
 ## 🗓️ Versioning
 
-PatchRadar uses [CalVer](https://calver.org) — `YYYY.MM.PATCH`.
+PatchRadar uses [CalVer](https://calver.org): `YEAR.N`, for example `2027.1`, and `YEAR.N.y` for a fix on top
+of a release already out, for example `2027.3.1`. `N` counts the releases of the year: it is neither a month nor a
+week. See [RELEASING.md](RELEASING.md).
 
 ---
 

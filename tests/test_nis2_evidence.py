@@ -469,7 +469,7 @@ def test_the_job_env_uses_only_contexts_github_allows_there(evidence):
 
 
 def _tag_pattern() -> re.Pattern[str]:
-    match = re.search(r"grep -Eq '([^']+)'", EVIDENCE.read_text(encoding="utf-8"))
+    match = re.search(r'"\$TAG" =~ (\S+) \]\]', EVIDENCE.read_text(encoding="utf-8"))
     assert match, "sbom.yml does not check the tag"
     return re.compile(match.group(1))
 

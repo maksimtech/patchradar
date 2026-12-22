@@ -14,6 +14,12 @@ PatchRadar uses **CalVer, Apple style**: `YYYY.count[.fix]`.
 five speak of the same year. The count belongs to each of them and moves when its
 own code moves.
 
+The count starts again at one with the year, so what follows `2026.50` may be
+`2027.1`. It is a counter: neither a month nor a week, and with no leading zero.
+`2027.01`, `2027.3.01` and `2027.3.0` are refused, because PEP 440 reads them as
+`2027.1`, `2027.3.1` and `2027.3` and the tag would not match PyPI. The rule is
+`scripts/calver.py`, and the workflows are held to it.
+
 ### The third segment
 
 It is not "the small release". It is **out of band and single-purpose**.
@@ -21,6 +27,9 @@ It is not "the small release". It is **out of band and single-purpose**.
 The model is iOS 11.2.6, February 2018: the Telugu character crashed any app that
 received it, and eleven days after 11.2.5 Apple shipped a version containing that
 fix and nothing else.
+
+A fix keeps the number of the release it corrects even when the year has turned:
+a fix of `2026.50` made in January 2027 is `2026.50.1`, not `2027.1`.
 
 If a release carries even one thing that is not that urgency, then it is a count
 and not a fix. Using the third segment for "the minor things" empties it of
