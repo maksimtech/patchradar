@@ -66,14 +66,32 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Security
 
+- **The accepted findings due on 2026-12-31 are reviewed, one by one, and three are deleted.**
+  Every entry was checked against the Debian security tracker and against the published image
+  (2026.50, the same as `latest`, on amd64 and arm64) on 2026-12-22, and its reason now says what
+  was measured. The three Docker Scout copies of CVE-2026-119373, CVE-2026-119374 and
+  CVE-2026-119379 are deleted: Scout closed them on 2026-11-03, and the Trivy entries are for the
+  same package and version; if Scout reports them again, the build fails. Three reasons were
+  wrong and are corrected: CVE-2026-95619 and CVE-2026-102010 are in libstdc++, which is
+  installed, not in the compiler (only apt links it, and `patchradar serve` does not load it);
+  CVE-2026-82560 (Pod::Text) and CVE-2026-9538 (Archive::Tar) are in Perl modules the image does
+  not have; and several reasons read Debian's no-dsa as "no trixie update will come", when the
+  fix can still arrive with a point release (`tests/test_security_exceptions.py` now refuses that
+  reading). The util-linux entries no longer rest on "patchradar never mounts": `mount` is setuid
+  in the image, and what keeps CVE-2026-76642, CVE-2026-78409 and CVE-2026-78410 out of reach is an
+  `/etc/fstab` with no entry that a user may not write; CVE-2026-78408 needs a privileged
+  `nsenter` that nothing runs. Reviewed on 2026-12-22. Next review by 2027-02-28 for the
+  util-linux entries and CVE-2026-9538; by 2027-03-31 for the sqlite entries, CVE-2025-69720,
+  CVE-2026-82560, the two libstdc++ entries and the two CodeQL entries; by 2027-06-30 for
+  CVE-2026-16742. The acl entry stays at 2027-01-31.
 - **Two SQLite FTS5 alerts of 2026-12-19 are accepted: patchradar never reaches FTS5.**
   CVE-2026-154739 and CVE-2026-154740 are heap overflows in SQLite's full-text search, and Debian
   has no fix in any suite. Unlike the base-image entries of 2026-12-17, the vulnerable library is
   installed, and patchradar uses it, through `aiosqlite`, for its own database. It creates only
   plain tables there and runs fixed, parameterised statements: no FTS5 table, no `MATCH`, no
   extension. Trivy reports both; Docker Scout reported them on two other Radars that morning and
-  stopped that evening, so only Trivy's are recorded. Review by 2026-12-31, with the other sqlite
-  entries.
+  stopped that evening, so only Trivy's are recorded. Reviewed on 2026-12-22 with the other
+  sqlite entries; next review by 2027-03-31.
 - **Four base-image alerts of 2026-12-17 are accepted: the code they are about is not in the
   image.** CVE-2026-151128 and CVE-2026-151129 are in Perl's Module::Load, which ships in
   `perl-modules-5.40`; the image has only `perl-base`. CVE-2026-91094 is in `dpkg-source`
@@ -81,7 +99,8 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   CVE-2026-119586 is in the SQLite shell (`sqlite3`); the image has only `libsqlite3-0`. Measured
   in the `latest` image, rebuilt from 2026.50 on 2026-12-17, on amd64 and arm64: none of those
   packages is installed and none of the vulnerable files exists. Debian has no fix for any of
-  them in trixie. Review by 2026-12-31, with the other base-image entries.
+  them in trixie. Reviewed on 2026-12-22 with the other base-image entries; next review by
+  2027-06-30.
 - **shadow CVE-2026-150246 needed no entry.** Docker Scout reported it on 2026-12-17 against
   Debian's `shadow` 1:4.17.4-2+deb13u1; Debian fixed it in 1:4.17.5-0+deb13u1 (DSA-6714-1),
   and the `2026.50` and `latest` images were rebuilt from scratch the same day by a dispatch of
@@ -91,7 +110,7 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
   CPAN::Meta::YAML, which ships in `perl-modules-5.40` and `libcpan-meta-yaml-perl`, and the image
   has only `perl-base`. Measured in the `latest` image on amd64 and arm64 on 2026-12-11: neither
   package is installed and no `CPAN/Meta/YAML.pm` exists. Debian marks it no-dsa for trixie.
-  Review by 2026-12-31, with the other base-image entries.
+  Reviewed on 2026-12-22 with the other base-image entries; next review by 2027-06-30.
 - **glibc CVE-2026-84243 and CVE-2026-136270 needed no entry.** Docker Scout reported both on
   2026-12-10 against libc6 2.41-12+deb13u5; Debian fixed them in 2.41-12+deb13u6 (DSA-6693-1), and
   the `2026.50` and `latest` images were rebuilt from scratch on 2026-12-11 by a dispatch of the

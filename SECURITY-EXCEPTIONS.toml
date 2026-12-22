@@ -15,6 +15,21 @@
 # scanner; `path` narrows it to one file, which matters for a rule that can fire
 # anywhere — an entry for a CodeQL rule without a path would excuse the next real
 # occurrence of it somewhere else.
+#
+# How Debian's words are read here. `no-dsa` means "too minor for a security
+# advisory", not "never": the fix can still reach trixie with a point release, and
+# the tracker marks the ones scheduled for the next one (`next_point_update`).
+# Only `ignored` rules a fix out; `postponed` means later. So no entry rests on
+# Debian never fixing something — each rests on what was measured in the image.
+#
+# Reviewed on 2026-12-22, every entry that was due on 2026-12-31, against
+# maksimtech/patchradar:2026.50, the same index as `latest` (sha256:aabfdee4ad37,
+# rebuilt from 2026.50 on 2026-12-17; amd64 sha256:7f6c04dc8e0a, arm64
+# sha256:41aa16e2509e), and the Debian security tracker read the same day. In
+# that image the process runs as the unprivileged user `patchradar` (uid 1000),
+# with Docker's default capability bounding set (no CAP_SYS_ADMIN) and seccomp
+# filter; docker-compose.yml does not set no-new-privileges, and no entry below
+# relies on it.
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Debian 13 (trixie) packages of the base image. `apt-get upgrade` already runs
@@ -54,34 +69,24 @@ id = "CVE-2026-82560"
 source = "Docker Scout"
 where = "perl-base 5.40.1-6+deb13u1, python:3.14-slim-trixie base image"
 why = """
-Debian reports no fixed version ("not fixed"), and it cannot be removed either. \
-Measured inside the built image on 2026-09-29, by tests/docker/inspect.sh in \
-docker-build-check.yml: the only real package is `perl-base`, essential=yes \
-priority=required, which dpkg itself depends on. `perl`, `perl-modules` and \
-`perlapi-5.40.*` appear in dpkg-query output as virtual packages that perl-base \
-provides, with no version of their own — the full `perl` is not installed. Scout \
-names the source package, which is why it reads as `perl`.
+Pod::Text before 6.1.1 never returns, and grows its output until memory runs \
+out, formatting a crafted POD document whose =over nesting eats the output \
+width. Docker Scout reports it against the *source* package `perl`; the only \
+Perl package in the image is `perl-base`, Essential, which dpkg depends on, so \
+it cannot be removed.
 
-So this one is ours to record and not ours to close. The date is for re-reading \
-whether Debian has published a fix, not for trying the removal again.
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", no fix in any \
+suite (Debian bug 1148455). The image (see the head of this file), amd64 and \
+arm64: `perl-base` carries no Pod module — no Pod/Text.pm and no Pod/ directory \
+anywhere in the file system. patchradar runs no Perl. The code the CVE is about \
+is not in the image.
 
-Docker Scout stopped reporting it at 2026-09-29T15:26:56Z, so the gate lists this \
-entry as settled. It is kept anyway, and the distinction is the whole point: the \
-five entries removed on 2026-10-02 went quiet because the thing they described left \
-the image. This one went quiet on its own, and it went quiet *earlier* than they \
-did, which is not the deciding fact. `patchradar debian CVE-2026-82560` on \
-2026-10-02 still reports perl no-dsa in trixie at 5.40.1-6+deb13u1, no fix in any \
-suite, Debian bug 1148455 — perl-base is still installed and still unfixed, and \
-only the reporting changed. Scout has already changed its mind about this exact id \
-once, which is why the gate reads closed alerts at all. Deleting a flaw that is \
-demonstrably present because a scanner fell silent is the one direction this file \
-must not drift in.
-
-And there is no fix to wait for yet: `patchradar debian CVE-2026-82560` on \
-2026-09-29 reports it open in all four suites, including sid at 5.42.3-1, with \
-Debian bug 1148455. Unlike attr and acl below, nothing is scheduled.
+Docker Scout has not reported it since 2026-09-29T15:26:56Z, so the gate lists \
+the entry as settled. It is kept: perl-base 5.40.1-6+deb13u1 is still installed \
+and Debian still lists it, so only the reporting changed. Deleting a finding \
+because a scanner fell silent is the one direction this file must not drift in.
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
 
 [[exception]]
 id = "CVE-2026-148636"
@@ -90,21 +95,17 @@ where = "perl-base 5.40.1-6+deb13u1, python:3.14-slim-trixie base image"
 why = """
 CPAN::Meta::YAML before 0.021 takes quadratic time to load a value with a long \
 run of whitespace (availability only). Docker Scout reported it on 2026-12-10 \
-(alert #142) against the *source* package `perl` 5.40.1-6+deb13u1. Debian lists \
-trixie as vulnerable and marks it no-dsa, "Minor issue" (security tracker, read \
-on 2026-12-11): no trixie update is planned.
+(alert #142) against the *source* package `perl` 5.40.1-6+deb13u1.
 
-The vulnerable module is not in the image. CPAN/Meta/YAML.pm ships in \
-`perl-modules-5.40` and `libcpan-meta-yaml-perl` (Debian's file lists for \
-trixie); `perl-base`, Essential and the only Perl package here, has no CPAN \
-module at all. Measured in maksimtech/patchradar:latest (sha256:db430ccceb59, \
-rebuilt from 2026.50 on 2026-12-11) on amd64 and arm64: `dpkg-query` finds \
-neither package, and no CPAN/Meta/YAML.pm exists anywhere in the file system. \
-patchradar runs no Perl. Accepted on that ground, not on waiting for Debian: \
-the code the CVE is about cannot run here. Reviewed with the other base-image \
-entries at the end of the year.
+Reviewed on 2026-12-22. Debian: `perl` open in trixie with no fix in any suite \
+(Debian bug 1157032); `libcpan-meta-yaml-perl` no-dsa, "Minor issue", fixed in \
+sid and forky at 0.021-1 (Debian bug 1157031). The vulnerable module is not in \
+the image: CPAN/Meta/YAML.pm ships in `perl-modules-5.40` and \
+`libcpan-meta-yaml-perl`, neither is installed, and no CPAN directory exists \
+anywhere in the file system, on amd64 or arm64. patchradar runs no Perl. \
+Accepted on that ground: the code the CVE is about cannot run here.
 """
-review_by = "2026-12-31"
+review_by = "2027-06-30"
 
 [[exception]]
 id = "CVE-2026-151128"
@@ -114,21 +115,15 @@ why = """
 Module::Load before 0.40 builds a Perl statement from the names passed to \
 load_remote and autoload_remote and runs it with a string eval, so a chosen \
 name runs as code. Docker Scout reported it on 2026-12-17 (alert #147) \
-against the *source* package `perl` 5.40.1-6+deb13u1. Debian lists trixie as \
-vulnerable with no fix in any suite, forky and sid included (security tracker, \
-read on 2026-12-17; Debian bug 1157740).
+against the *source* package `perl` 5.40.1-6+deb13u1.
 
-The vulnerable module is not in the image. Module/Load.pm ships in \
-`perl-modules-5.40` (Debian's file list for trixie); `perl-base`, Essential \
-and the only Perl package here, does not carry it. Measured in \
-maksimtech/patchradar:latest (sha256:aabfdee4ad37, rebuilt from 2026.50 on 2026-12-17) on amd64 \
-and arm64: `dpkg-query` does not find `perl-modules-5.40`, and no \
-Module/Load.pm exists anywhere in the file system. patchradar runs no Perl. \
-Accepted on that ground, not on waiting for Debian: the code the CVE is about \
-cannot run here. Reviewed with the other base-image entries at the end of the \
-year.
+Reviewed on 2026-12-22. Debian: open in trixie, no fix in any suite, forky and \
+sid included (Debian bug 1157740). The vulnerable module is not in the image: \
+Module/Load.pm ships in `perl-modules-5.40`, which is not installed, and no \
+Module/Load.pm exists anywhere in the file system, on amd64 or arm64. patchradar \
+runs no Perl. Accepted on that ground: the code the CVE is about cannot run here.
 """
-review_by = "2026-12-31"
+review_by = "2027-06-30"
 
 [[exception]]
 id = "CVE-2026-151129"
@@ -138,17 +133,15 @@ why = """
 Module::Load from 0.22 before 0.40 turns a module name with repeated leading \
 separators into an absolute path and loads that file outside @INC (an \
 incomplete fix of CVE-2011-10043). Docker Scout reported it on 2026-12-17 \
-(alert #146) against the *source* package `perl` 5.40.1-6+deb13u1. \
-Debian lists trixie as vulnerable with no fix in any suite (security tracker, \
-read on 2026-12-17).
+(alert #146) against the *source* package `perl` 5.40.1-6+deb13u1.
 
-The same module as CVE-2026-151128 above, and the same ground: Module/Load.pm \
-ships in `perl-modules-5.40`, which is not installed in maksimtech/patchradar:latest \
-(sha256:aabfdee4ad37) on either architecture, and no Module/Load.pm exists in the file \
-system. patchradar runs no Perl. Reviewed with the other base-image entries at the \
-end of the year.
+Reviewed on 2026-12-22. Debian: open in trixie, no fix in any suite (Debian bug \
+1157740). The same module as CVE-2026-151128 above, and the same ground: \
+Module/Load.pm ships in `perl-modules-5.40`, which is not installed, and no \
+Module/Load.pm exists in the file system, on amd64 or arm64. patchradar runs \
+no Perl.
 """
-review_by = "2026-12-31"
+review_by = "2027-06-30"
 
 [[exception]]
 id = "CVE-2026-91094"
@@ -159,20 +152,17 @@ A directory traversal when unpacking a 3.0 (quilt) source package: a \
 packaging tarball with attacker-controlled symlinks in the quilt database \
 (.pc), together with patches that fail to apply, lets the backup-restore code \
 change or remove the files the symlinks point to. Trivy reported it on \
-2026-12-17 (alert #143) against the binary package `dpkg` 1.22.22. \
-Debian marks it no-dsa for trixie, "Minor issue" (security tracker, read on \
-2026-12-17): no trixie update is planned.
+2026-12-17 (alert #143) against the binary package `dpkg` 1.22.22.
 
-The code that unpacks source packages is not in the image. It is \
-`dpkg-source`, in `dpkg-dev`, with Dpkg/Source/Quilt.pm in `libdpkg-perl` \
-(Debian's file lists for trixie); the `dpkg` package here installs and removes \
-binary packages and never unpacks a source one. Measured in \
-maksimtech/patchradar:latest (sha256:aabfdee4ad37) on amd64 and arm64: neither `dpkg-dev` nor \
-`libdpkg-perl` is installed, and no dpkg-source or Dpkg/Source/Quilt.pm exists \
-in the file system. Accepted on that ground, not on waiting for Debian. \
-Reviewed with the other base-image entries at the end of the year.
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 1.23.12, and marked for the next trixie point update. The code that \
+unpacks source packages is not in the image: it is `dpkg-source`, in \
+`dpkg-dev`, with Dpkg/Source/Quilt.pm in `libdpkg-perl`; neither package is \
+installed, and no dpkg-source and no Dpkg/Source directory exist in the file \
+system, on amd64 or arm64. The `dpkg` here installs and removes binary packages \
+and never unpacks a source one. Accepted on that ground.
 """
-review_by = "2026-12-31"
+review_by = "2027-06-30"
 
 [[exception]]
 id = "CVE-2026-119586"
@@ -182,19 +172,15 @@ why = """
 The SQLite command-line shell's .recover command copies dot-commands planted \
 in a crafted database's schema into its output verbatim, so piping that output \
 back into the shell runs them, `.shell` and `.system` included. Trivy reported \
-it on 2026-12-17 (alert #144) against `libsqlite3-0` 3.46.1-7+deb13u2. \
-Debian marks it no-dsa for trixie, "Minor issue" (security tracker, read on \
-2026-12-17): no trixie update is planned.
+it on 2026-12-17 (alert #144) against `libsqlite3-0` 3.46.1-7+deb13u2.
 
-The flaw is in the shell, not in the library. The shell is /usr/bin/sqlite3, \
-in the `sqlite3` package (Debian's file list for trixie); the image has only \
-`libsqlite3-0`, a dependency of util-linux (liblastlog2-2) and of Python's own \
-sqlite3 module. Measured in maksimtech/patchradar:latest (sha256:aabfdee4ad37) on amd64 and \
-arm64: `sqlite3` is not installed and no sqlite3 executable exists in the file \
-system. Accepted on that ground, not on waiting for Debian. Reviewed with the \
-other base-image entries at the end of the year.
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+at 3.55.0-1 (Debian bug 1152878). The flaw is in the shell, not in the library: \
+the shell is /usr/bin/sqlite3, in the `sqlite3` package, which is not installed, \
+and no sqlite3 executable exists in the file system, on amd64 or arm64. The \
+image has only `libsqlite3-0`. Accepted on that ground.
 """
-review_by = "2026-12-31"
+review_by = "2027-06-30"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Five entries stood here until 2026-10-02: CVE-2026-57585 and
@@ -226,14 +212,22 @@ review_by = "2026-12-31"
 id = "py/clear-text-logging-sensitive-data"
 source = "CodeQL"
 path = "src/patchradar/api/main.py"
-where = "api/main.py:145, the warning logged when no API key is configured"
+where = "api/main.py:253, the warning logged when no API key is configured"
 why = """
 The expression logs API_KEY_ENV, which is the *name* of the environment variable \
 ("PATCHRADAR_API_KEY"), never its value — and it is only reached when \
 configured_api_key() returns None, that is when there is no key to leak. CodeQL \
 flags it because the identifier matches its secret-name heuristic.
+
+Reviewed on 2026-12-22: alert #126, at src/patchradar/api/main.py:253 on \
+f781850 (the line moved from 145 as the module grew). The call is \
+`logger.warning("%s is not set: ...", API_KEY_ENV)` inside \
+`if configured_api_key() is None:` in `lifespan`, and API_KEY_ENV is the \
+constant "PATCHRADAR_API_KEY" (api/main.py:47). The log line reads \
+"PATCHRADAR_API_KEY is not set: /api/scan and the watchlist write endpoints \
+are unauthenticated. ...": a variable name, when no value exists.
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
 
 [[exception]]
 id = "js/incomplete-multi-character-sanitization"
@@ -247,8 +241,12 @@ reaches a real DOM anywhere near it, and the only HTML it ever sees is this \
 repository's own index.html. Making it a real sanitizer would change what \
 tests/test_ui_errors.py and tests/test_csp.py measure, which is a worse trade \
 than an accepted finding.
+
+Reviewed on 2026-12-22: alert #23, still at tests/js/ui_harness.js:73 on \
+f781850, the setter unchanged. The harness is a test file and is not in the \
+published image.
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -264,10 +262,19 @@ review_by = "2026-12-31"
 # the build too, and that is deliberate — a record of findings nobody is
 # reporting is how a record stops describing the product.
 #
-# Both positions read with `patchradar debian`, not from the scanners' one line:
-# open in trixie for gcc-12 (12.4.0-5) and gcc-14 (14.2.0-19), no fixed version
-# in any suite, no Debian bug recorded. Nothing to wait for and nothing to ask
-# for; what moves a flaw in this state is evidence on the tracker page.
+# Both are flaws in libstdc++, the C++ runtime, not in the compiler: the reason
+# CVE-2026-95619 gave until 2026-12-22 ("a flaw in cc1 needs something to
+# compile") was about the wrong component. libstdc++6 is installed. Read on
+# 2026-12-22 with `patchradar debian`: gcc-14 no-dsa for trixie at 14.2.0-19,
+# fixed in sid and forky at 14.4.0-3.
+#
+# What links libstdc++ in the image, measured on 2026-12-22 on amd64 and arm64:
+# 21 ELF files, all of them apt (apt, apt-get, apt-cache, apt-config, apt-mark,
+# apt-cdrom, the methods under /usr/lib/apt, libapt-pkg, libapt-private) and the
+# library itself. Python and its extension modules do not, and the process of
+# `patchradar serve` maps no libstdc++ (its /proc/<pid>/maps, 49 shared objects
+# on amd64, 48 on arm64). apt is not run at run time, and as `patchradar` it
+# cannot install anything.
 # ─────────────────────────────────────────────────────────────────────────────
 
 [[exception]]
@@ -275,63 +282,72 @@ id = "CVE-2026-102010"
 source = "Docker Scout"
 where = "gcc-14 / libstdc++6 14.2.0-19, python slim-trixie base image"
 why = """
-Open in trixie for gcc-12 (12.4.0-5) and gcc-14 (14.2.0-19) with no fixed version \
-in any suite and no Debian bug — checked with \
-`patchradar debian CVE-2026-102010`, which is this repository's own command. \
-There is nothing to wait for and nothing to ask for; what moves it is evidence on \
-https://security-tracker.debian.org/tracker/CVE-2026-102010.
+A use-after-free in libstdc++: erase_if on a binary-heap priority queue \
+reallocates the storage without updating its entry pointer (Debian's \
+description). Present: libstdc++6 14.2.0-19 is installed, and it cannot be \
+removed, since apt links it.
 
-Nor is it removable. The scanners name the source package `gcc-14`, and what is \
-installed is `libstdc++6`, the C++ runtime a long list of packages in the base \
-image link against — unlike the full `perl`, which was removable and was removed. \
-Recorded from 2026-09-30 under Snyk's id SNYK-DEBIAN13-GCC14-20335537 too, until \
-Snyk was retired on 2026-11-02.
+Reviewed on 2026-12-22. Debian: gcc-14 no-dsa for trixie, "Minor issue", fixed \
+in sid and forky at 14.4.0-3 (Debian bug 1150196). Not reached: only apt's \
+programs link libstdc++ in the image, apt is not run at run time, and \
+`patchradar serve` maps no libstdc++ (measured on amd64 and arm64, see the head \
+of this block). Reaching the flaw would take a program in the image calling \
+erase_if on attacker-shaped data.
 
-Since 2026-10-07T20:11:08Z Docker Scout has stopped reporting it, which is why \
-the gate lists this entry as settled. It is kept, and the reason is not how long \
-the silence has lasted: `patchradar debian CVE-2026-102010` on 2026-10-15 still \
-reports gcc-14 no-dsa in trixie at 14.2.0-19, with the fix only in sid \
-(14.4.0-3). The package named in `where` is still unfixed in trixie and only the \
-reporting changed. Deleting a flaw that is demonstrably present because a \
-scanner fell silent is the one direction this file must not drift in.
+Docker Scout has not reported it since 2026-10-07T20:11:08Z, so the gate lists \
+the entry as settled. It is kept: the package named in `where` is still \
+installed and still unfixed in trixie, so only the reporting changed. Deleting \
+a finding because a scanner fell silent is the one direction this file must not \
+drift in.
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
 
 [[exception]]
 id = "CVE-2026-95619"
 source = "Docker Scout"
 where = "gcc-14 / libstdc++6 14.2.0-19, python slim-trixie base image"
 why = """
-An integer overflow in gcc-14, published against the base image on 2026-10-02. \
-Read with `patchradar debian CVE-2026-95619`: open in trixie for gcc-12 \
-(12.4.0-5) and gcc-14 (14.2.0-19), no fixed version in any suite, no Debian bug \
-recorded. Evidence goes on https://security-tracker.debian.org/tracker/CVE-2026-95619.
+An integer overflow in libstdc++'s aligned operator new with a large size, \
+which can allocate less than was asked for (Debian's description). The reason \
+written here until 2026-12-22 put it in cc1, the compiler; it is in the C++ \
+runtime, which is installed: libstdc++6 14.2.0-19, linked by apt.
 
-The scanners name the source package `gcc-14`, and Debian's gcc source produces \
-both the compiler and `libstdc++6`; `tests/docker/inspect.sh` prints which are \
-installed. A flaw in cc1 needs something to compile, and nothing in this image \
-compiles anything. Recorded under Snyk's id SNYK-DEBIAN13-GCC14-20386241 too, \
-until Snyk was retired on 2026-11-02.
+Reviewed on 2026-12-22. Debian: gcc-14 no-dsa for trixie, "Minor issue", fixed \
+in sid and forky at 14.4.0-3, no Debian bug recorded. Not reached: only apt's \
+programs link libstdc++ in the image, apt is not run at run time, and \
+`patchradar serve` maps no libstdc++ (measured on amd64 and arm64, see the head \
+of this block).
 
-Since 2026-10-08T15:15:00Z Docker Scout has stopped reporting it, which is why \
-the gate lists this entry as settled. It is kept, and the reason is not how long \
-the silence has lasted: `patchradar debian CVE-2026-95619` on 2026-10-15 still \
-reports gcc-14 no-dsa in trixie at 14.2.0-19, with the fix only in sid \
-(14.4.0-3). The package named in `where` is still unfixed in trixie and only the \
-reporting changed. Deleting a flaw that is demonstrably present because a \
-scanner fell silent is the one direction this file must not drift in.
+Docker Scout has not reported it since 2026-10-08T15:15:00Z, so the gate lists \
+the entry as settled. It is kept: the package named in `where` is still \
+installed and still unfixed in trixie, so only the reporting changed.
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # What Trivy's image scan reported on its first run here, 2026-11-02, the day
-# Snyk was retired (maksimtech/apkradar#54). The same Debian packages of the
-# python slim-trixie base image apkradar's first scan reported, none with a fix
-# in trixie and none in code patchradar runs. The maintainer decided on 2026-11-02
-# that they wait for Debian's fixes, which the next release's rebuild picks up;
-# the Debian positions were read for apkradar that day and are the same
-# packages at the same versions here. The container runs as the unprivileged
-# user `patchradar` (Dockerfile, USER) and its entrypoint is patchradar itself.
+# Snyk was retired (maksimtech/apkradar#54), and since. The maintainer decided on
+# 2026-11-02 that these wait for Debian's fixes, which the next release's rebuild
+# picks up; since 2026-12-22 each one also says, with what was measured, why it
+# is not reached in the meantime. The container runs as the unprivileged user
+# `patchradar` (Dockerfile, USER) and its entrypoint is patchradar itself.
+#
+# util-linux, measured on 2026-12-22 in the image on amd64 and arm64:
+# /usr/bin/mount and /usr/bin/umount are setuid root (04755), so "not root" is
+# not by itself a reason — these flaws are about a local user going through the
+# setuid mount. What holds instead is /etc/fstab: it is Debian's placeholder,
+# one comment line ("# UNCONFIGURED FSTAB FOR BASE SYSTEM"), root-owned 0644, not
+# writable by `patchradar`, and /etc is not writable either. A non-root user may
+# only mount what fstab authorises with `user`/`users`, with fstab's options, so
+# with no entry there is nothing to mount and no X-mount option to pass. Run in
+# the image as `patchradar` on amd64: `mount --bind /tmp /mnt` and
+# `mount -o X-mount.owner=1000 /tmp /mnt` give "must be superuser to use mount",
+# `mount -o X-mount.subdir=x /tmp /mnt` gives "operation permitted for root
+# only", `mount /mnt` gives "can't find in /etc/fstab". On arm64, which runs here
+# under qemu emulation that does not apply the setuid bit, the subdir case
+# prints a different message; /proc/self/mountinfo shows that nothing was
+# mounted there either. Beyond that, Docker's default bounding set has no
+# CAP_SYS_ADMIN, so the mount syscall would fail even for root in the container.
 # ─────────────────────────────────────────────────────────────────────────────
 
 [[exception]]
@@ -363,61 +379,76 @@ where = "util-linux 2.41.5-0+deb13u1 (bsdutils, libblkid1, liblastlog2-2, libmou
 why = """
 libmount does not check the mount helper's exit status before running \
 post-mount hooks (X-mount.idmap, X-mount.owner), so an unprivileged user may run \
-privileged operations on existing filesystems. Debian tracker: no-dsa for trixie, \
-"Minor issue"; fixed in forky and sid (2.42.3-1); bookworm not affected (as read \
-for apkradar on 2026-11-02).
+privileged operations on existing filesystems through the setuid mount.
 
-Needs a local user running `mount` inside the container. patchradar never mounts \
-anything. Like every finding in this block, it waits for Debian: `apt-get upgrade` runs at \
-build time, so the release after Debian ships a fix carries it, and the review \
-date is when to look at whether it has.
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 2.42.3-1, and marked for the next trixie point update. Present: \
+/usr/bin/mount is setuid root. Not reached: an unprivileged user can pass \
+X-mount.idmap or X-mount.owner only through an fstab entry marked `user`, and \
+fstab has no entry at all and cannot be written by `patchradar`; \
+`mount -o X-mount.owner=1000 /tmp /mnt` as `patchradar` gives "must be \
+superuser to use mount" (amd64; the measurements are at the head of this block).
 """
-review_by = "2026-12-31"
+review_by = "2027-02-28"
 
 [[exception]]
 id = "CVE-2026-78408"
 source = "Trivy"
 where = "util-linux 2.41.5-0+deb13u1 (bsdutils, libblkid1, liblastlog2-2, libmount1, libsmartcols1, libuuid1, login, mount, util-linux), python slim-trixie base image"
 why = """
-`nsenter --join-cgroup` opens cgroup.procs as root and keeps the descriptor \
-open across namespace, credential and execve() changes (Ubuntu's summary). Local.
+`nsenter --join-cgroup` opens the target's cgroup.procs as root and keeps that \
+descriptor across namespace, credential and execve() changes, so a program in \
+an attacker-controlled target inherits root's power to move processes between \
+cgroups — after a privileged operator has run nsenter against that target.
 
-patchradar never runs nsenter. Like every finding in this block, it waits for Debian: `apt-get upgrade` runs at \
-build time, so the release after Debian ships a fix carries it, and the review \
-date is when to look at whether it has.
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 2.42.4-1, and marked for the next trixie point update. Present: \
+/usr/bin/nsenter, which is not setuid (0755, root). Not reached: it needs a \
+privileged nsenter run, and nothing in the image or in patchradar runs nsenter; \
+as `patchradar`, `nsenter --join-cgroup -t 1 true` fails with "failed to open \
+cgroup.procs: Permission denied" (amd64 and arm64). Root in the container comes \
+only from the host operator (`docker exec -u 0`), who is not the attacker here.
 """
-review_by = "2026-12-31"
+review_by = "2027-02-28"
 
 [[exception]]
 id = "CVE-2026-78409"
 source = "Trivy"
 where = "util-linux 2.41.5-0+deb13u1 (bsdutils, libblkid1, liblastlog2-2, libmount1, libsmartcols1, libuuid1, login, mount, util-linux), python slim-trixie base image"
 why = """
-The X-mount.subdir fast path on Linux 6.15+ passes the subdirectory to \
+The X-mount.subdir fast path on Linux 6.15 and later passes the subdirectory to \
 open_tree() with AT_SYMLINK_NOFOLLOW, which does not stop intermediate symlink \
-traversal (Ubuntu's summary). Local, high attack complexity.
+traversal, so a local user with an fstab-authorised X-mount.subdir entry can \
+attach a host path at the mount point.
 
-patchradar never mounts anything. Like every finding in this block, it waits for Debian: `apt-get upgrade` runs at \
-build time, so the release after Debian ships a fix carries it, and the review \
-date is when to look at whether it has.
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 2.42.3-1, and marked for the next trixie point update. Present: \
+/usr/bin/mount is setuid root. Not reached: the flaw needs an fstab entry with \
+X-mount.subdir, and fstab has no entry at all and cannot be written by \
+`patchradar`; `mount -o X-mount.subdir=x /tmp /mnt` as `patchradar` gives \
+"operation permitted for root only" (amd64; on arm64, under emulation, nothing \
+is mounted either — see the head of this block).
 """
-review_by = "2026-12-31"
+review_by = "2027-02-28"
 
 [[exception]]
 id = "CVE-2026-78410"
 source = "Trivy"
 where = "util-linux 2.41.5-0+deb13u1 (bsdutils, libblkid1, liblastlog2-2, libmount1, libsmartcols1, libuuid1, login, mount, util-linux), python slim-trixie base image"
 why = """
-Restricted bind mounts read the source path from fstab without pinning it before \
-the privileged mount, so a local user who can replace the source or a writable \
-ancestor may exploit it (Ubuntu's summary). Local.
+Restricted bind mounts take the source path from fstab and do not pin it before \
+the privileged mount, so a local user who can replace that source, or a writable \
+ancestor of it, redirects the setuid mount to bind another directory (and, with \
+X-mount.owner/group/mode on the entry, root changes that inode's owner or mode).
 
-patchradar never mounts anything and the image has no fstab entries of its own. \
-Like every finding in this block, it waits for Debian: `apt-get upgrade` runs at \
-build time, so the release after Debian ships a fix carries it, and the review \
-date is when to look at whether it has.
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 2.42.3-1, and marked for the next trixie point update. Present: \
+/usr/bin/mount is setuid root. Not reached: the flaw starts from a restricted \
+bind entry in /etc/fstab, and fstab has no entry at all — only Debian's \
+placeholder comment, root-owned 0644, not writable by `patchradar`; \
+`mount /mnt` as `patchradar` gives "can't find in /etc/fstab" (amd64 and arm64).
 """
-review_by = "2026-12-31"
+review_by = "2027-02-28"
 
 [[exception]]
 id = "CVE-2025-69720"
@@ -428,12 +459,14 @@ A stack buffer overflow in `analyze_string` of the `infocmp` program (NVD), \
 fixed upstream in 6.5-20251213; trixie carries 6.5+20250216. Local, and it needs \
 someone to run infocmp on a crafted terminal description.
 
-patchradar never runs infocmp; the libraries are in the image because Debian's own \
-tools link them. Like every finding in this block, it waits for Debian: `apt-get upgrade` runs at \
-build time, so the release after Debian ships a fix carries it, and the review \
-date is when to look at whether it has.
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 6.6+20251231-1. Present: /usr/bin/infocmp, from ncurses-bin. Not \
+reached: it is not setuid (0755, root), so whoever runs it on a crafted file \
+attacks only their own process, and nothing in the image or in patchradar runs \
+it; the process of `patchradar serve` maps neither libncurses nor libtinfo \
+(amd64 and arm64).
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
 
 [[exception]]
 id = "CVE-2026-16742"
@@ -441,151 +474,111 @@ source = "Trivy"
 where = "systemd 257.13-1~deb13u1 (libsystemd0, libudev1), python slim-trixie base image"
 why = """
 A local privilege escalation in systemd-homed: a logged-in, homed-managed user \
-can be added to arbitrary system groups. Debian tracker: no-dsa for trixie, \
-"Minor issue"; fixed in forky (262-1) and sid.
+can be added to arbitrary system groups.
 
-The image holds two systemd libraries and not systemd-homed, and no init system \
-runs in the container: the flaw's component is not there. Like every finding in this block, it waits for Debian: `apt-get upgrade` runs at \
-build time, so the release after Debian ships a fix carries it, and the review \
-date is when to look at whether it has.
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 261.2-1. The component is not in the image: only libsystemd0 and \
+libudev1 are installed, there is no systemd-homed or homectl in the file system \
+(amd64 and arm64), and no init system runs in the container. Accepted on that \
+ground.
 """
-review_by = "2026-12-31"
+review_by = "2027-06-30"
 
 [[exception]]
 id = "CVE-2026-9538"
 source = "Trivy"
 where = "perl 5.40.1-6+deb13u1 (perl-base), python slim-trixie base image"
 why = """
-A crafted file can crash perl — a denial of service (Ubuntu USN-8684-1, which \
-fixes it; BellSoft fixes it in 5.40.4). Trixie has no fix per Trivy.
+Archive::Tar before 3.10 allocates whatever size a tar header declares, so a \
+crafted header exhausts memory — a denial of service.
 
-perl-base is Essential in Debian — dpkg depends on it — and cannot be removed; \
-patchradar is Python and never runs perl. Like every finding in this block, it waits for Debian: `apt-get upgrade` runs at \
-build time, so the release after Debian ships a fix carries it, and the review \
-date is when to look at whether it has.
+Reviewed on 2026-12-22. Debian: postponed for trixie ("Minor issue; wait for \
+regressions upstream sorted out"), fixed in sid and forky at 5.42.3-1 (Debian \
+bug 1138861): a fix is intended. The module is not in the image: Archive/Tar.pm \
+ships in `perl-modules-5.40`, which is not installed, and no Archive/Tar.pm \
+exists in the file system (amd64 and arm64). perl-base, Essential, cannot be \
+removed, and patchradar runs no Perl.
 """
-review_by = "2026-12-31"
+review_by = "2027-02-28"
 
 [[exception]]
 id = "CVE-2026-119373"
 source = "Trivy"
 where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
 why = """
-SQLite before 3.54.0: an FTS5 heap buffer overflow in fts5MergeRowidLists() (OSV, 2026-11-02). Debian fixed it in sid (3.54.1-1) and marked it no-dsa for \
-trixie, "Minor issue" (security tracker, 2026-11-09): no trixie update will come, \
-so the +deb13u2 in the image keeps it. \
-Docker Scout reports it too (below).
+SQLite before 3.54.0: an FTS5 heap buffer overflow in fts5MergeRowidLists() \
+(OSV, 2026-11-02).
 
 patchradar does use SQLite: src/patchradar/db/database.py (through aiosqlite) keeps its data through Python's sqlite3 \
 module, in a database file it creates itself. What it does not use is where these \
 flaws are: its schema has no FTS5 table and it loads no extension, and Python's \
 sqlite3 module exposes no Session Extension (checked on 2026-11-02). Reaching FTS5 \
-would take a database file someone else wrote, opened in place of its own. Accepted on that ground, not on waiting for \
-Debian: the review date is when to look for a base image with a fixed sqlite3.
-"""
-review_by = "2026-12-31"
+would take a database file someone else wrote, opened in place of its own.
 
-# ─────────────────────────────────────────────────────────────────────────────
-# sqlite3 as Docker Scout reports it on main, from 2026-11-02: three of the
-# eleven issues the Debian package tracker lists as open in trixie and sid.
-# The maintainer decided on 2026-11-02 that the sqlite3 findings wait for
-# Debian, on every Radar (apkradar#55 first).
-# ─────────────────────────────────────────────────────────────────────────────
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 3.54.1-1 (Debian bug 1152790). The process of `patchradar serve` \
+maps libsqlite3 (amd64 and arm64), as expected, and the source still has no \
+FTS5, MATCH, ATTACH or load_extension. Docker Scout's copy of this entry was \
+deleted that day: Scout closed its alert on 2026-11-03, and this entry is for \
+the same package and version; if Scout reports it again, the build fails.
+"""
+review_by = "2027-03-31"
 
 [[exception]]
 id = "CVE-2026-119374"
 source = "Trivy"
 where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
 why = """
-SQLite before 3.54.0: an FTS5 heap buffer overflow in fts5DoSecureDelete() (OSV, 2026-11-02). Debian fixed it in sid (3.54.1-1) and marked it no-dsa for \
-trixie, "Minor issue" (security tracker, 2026-11-09): no trixie update will come, \
-so the +deb13u2 in the image keeps it. \
-Docker Scout reports it too (below).
+SQLite before 3.54.0: an FTS5 heap buffer overflow in fts5DoSecureDelete() \
+(OSV, 2026-11-02).
 
 patchradar does use SQLite: src/patchradar/db/database.py (through aiosqlite) keeps its data through Python's sqlite3 \
 module, in a database file it creates itself. What it does not use is where these \
 flaws are: its schema has no FTS5 table and it loads no extension, and Python's \
 sqlite3 module exposes no Session Extension (checked on 2026-11-02). Reaching FTS5 \
-would take a database file someone else wrote, opened in place of its own. Accepted on that ground, not on waiting for \
-Debian: the review date is when to look for a base image with a fixed sqlite3.
+would take a database file someone else wrote, opened in place of its own.
+
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 3.54.1-1 (Debian bug 1152790). The process of `patchradar serve` \
+maps libsqlite3 (amd64 and arm64), as expected, and the source still has no \
+FTS5, MATCH, ATTACH or load_extension. Docker Scout's copy of this entry was \
+deleted that day: Scout closed its alert on 2026-11-03, and this entry is for \
+the same package and version; if Scout reports it again, the build fails.
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
 
 [[exception]]
 id = "CVE-2026-119379"
 source = "Trivy"
 where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
 why = """
-SQLite before 3.54.0: a heap buffer overflow in the Session Extension, sessionUpdateFind() (OSV, 2026-11-02). Debian fixed it in sid (3.54.1-1) and marked it no-dsa for \
-trixie, "Minor issue" (security tracker, 2026-11-09): no trixie update will come, \
-so the +deb13u2 in the image keeps it. \
-Docker Scout reports it too (below).
+SQLite before 3.54.0: a heap buffer overflow in the Session Extension, \
+sessionUpdateFind() (OSV, 2026-11-02).
 
 patchradar does use SQLite: src/patchradar/db/database.py (through aiosqlite) keeps its data through Python's sqlite3 \
 module, in a database file it creates itself. What it does not use is where these \
 flaws are: its schema has no FTS5 table and it loads no extension, and Python's \
 sqlite3 module exposes no Session Extension (checked on 2026-11-02). Reaching FTS5 \
-would take a database file someone else wrote, opened in place of its own. Accepted on that ground, not on waiting for \
-Debian: the review date is when to look for a base image with a fixed sqlite3.
+would take a database file someone else wrote, opened in place of its own.
+
+Reviewed on 2026-12-22. Debian: no-dsa for trixie, "Minor issue", fixed in sid \
+and forky at 3.54.1-1 (Debian bug 1152790). The process of `patchradar serve` \
+maps libsqlite3 (amd64 and arm64), as expected, and the source still has no \
+FTS5, MATCH, ATTACH or load_extension. Docker Scout's copy of this entry was \
+deleted that day: Scout closed its alert on 2026-11-03, and this entry is for \
+the same package and version; if Scout reports it again, the build fails.
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
 
-[[exception]]
-id = "CVE-2026-119373"
-source = "Docker Scout"
-where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
-why = """
-SQLite before 3.54.0: an FTS5 heap buffer overflow in fts5MergeRowidLists() (OSV, 2026-11-02). Debian fixed it in sid (3.54.1-1) and marked it no-dsa for \
-trixie, "Minor issue" (security tracker, 2026-11-09): no trixie update will come, \
-so the +deb13u2 in the image keeps it. \
-The flaw recorded above under Trivy, reported by the other scanner.
-
-patchradar does use SQLite: src/patchradar/db/database.py (through aiosqlite) keeps its data through Python's sqlite3 \
-module, in a database file it creates itself. What it does not use is where these \
-flaws are: its schema has no FTS5 table and it loads no extension, and Python's \
-sqlite3 module exposes no Session Extension (checked on 2026-11-02). Reaching FTS5 \
-would take a database file someone else wrote, opened in place of its own. Accepted on that ground, not on waiting for \
-Debian: the review date is when to look for a base image with a fixed sqlite3.
-"""
-review_by = "2026-12-31"
-
-[[exception]]
-id = "CVE-2026-119374"
-source = "Docker Scout"
-where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
-why = """
-SQLite before 3.54.0: an FTS5 heap buffer overflow in fts5DoSecureDelete() (OSV, 2026-11-02). Debian fixed it in sid (3.54.1-1) and marked it no-dsa for \
-trixie, "Minor issue" (security tracker, 2026-11-09): no trixie update will come, \
-so the +deb13u2 in the image keeps it. \
-The flaw recorded above under Trivy, reported by the other scanner.
-
-patchradar does use SQLite: src/patchradar/db/database.py (through aiosqlite) keeps its data through Python's sqlite3 \
-module, in a database file it creates itself. What it does not use is where these \
-flaws are: its schema has no FTS5 table and it loads no extension, and Python's \
-sqlite3 module exposes no Session Extension (checked on 2026-11-02). Reaching FTS5 \
-would take a database file someone else wrote, opened in place of its own. Accepted on that ground, not on waiting for \
-Debian: the review date is when to look for a base image with a fixed sqlite3.
-"""
-review_by = "2026-12-31"
-
-[[exception]]
-id = "CVE-2026-119379"
-source = "Docker Scout"
-where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
-why = """
-SQLite before 3.54.0: a heap buffer overflow in the Session Extension, sessionUpdateFind() (OSV, 2026-11-02). Debian fixed it in sid (3.54.1-1) and marked it no-dsa for \
-trixie, "Minor issue" (security tracker, 2026-11-09): no trixie update will come, \
-so the +deb13u2 in the image keeps it. \
-The flaw recorded above under Trivy, reported by the other scanner.
-
-patchradar does use SQLite: src/patchradar/db/database.py (through aiosqlite) keeps its data through Python's sqlite3 \
-module, in a database file it creates itself. What it does not use is where these \
-flaws are: its schema has no FTS5 table and it loads no extension, and Python's \
-sqlite3 module exposes no Session Extension (checked on 2026-11-02). Reaching FTS5 \
-would take a database file someone else wrote, opened in place of its own. Accepted on that ground, not on waiting for \
-Debian: the review date is when to look for a base image with a fixed sqlite3.
-"""
-review_by = "2026-12-31"
+# ─────────────────────────────────────────────────────────────────────────────
+# Docker Scout's copies of the three entries above stood here from 2026-11-02
+# until 2026-12-22. Scout closed its alerts (#68, #69, #70) on 2026-11-03; the
+# Trivy entries cover the same package and version (sqlite3 3.46.1-7+deb13u2,
+# libsqlite3-0), and their alerts (#93, #119, #120) are open. An entry names its
+# scanner, so a new Scout report of any of the three is not excused by the Trivy
+# entry: it fails the build until someone reads it
+# (tests/test_security_exceptions.py).
+# ─────────────────────────────────────────────────────────────────────────────
 
 # ─────────────────────────────────────────────────────────────────────────────
 # sqlite3, from 2026-12-19: two FTS5 overflows Debian has not fixed or triaged
@@ -614,10 +607,14 @@ cve_software), and runs fixed, parameterised statements; the only SQL built at r
 time is PRAGMA and ALTER TABLE on names from module constants. No FTS5 table, MATCH \
 query, extension or ATTACH anywhere in the source. Reaching the flaw would take \
 writing that database file, which is local access already. No database ships in the \
-image. Accepted on that ground: the vulnerable code is present and not reached. The \
-review date is when to look for a fixed sqlite3.
+image. Accepted on that ground: the vulnerable code is present and not reached.
+
+Reviewed on 2026-12-22: Debian no-dsa for trixie, "Minor issue", still no fix in \
+any suite (Debian bug 1158108); the same three files link libsqlite3, the process \
+of `patchradar serve` maps it, and the source still has no FTS5, MATCH, ATTACH or \
+load_extension.
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
 
 [[exception]]
 id = "CVE-2026-154740"
@@ -640,7 +637,11 @@ cve_software), and runs fixed, parameterised statements; the only SQL built at r
 time is PRAGMA and ALTER TABLE on names from module constants. No FTS5 table, MATCH \
 query, extension or ATTACH anywhere in the source. Reaching the flaw would take \
 writing that database file, which is local access already. No database ships in the \
-image. Accepted on that ground: the vulnerable code is present and not reached. The \
-review date is when to look for a fixed sqlite3.
+image. Accepted on that ground: the vulnerable code is present and not reached.
+
+Reviewed on 2026-12-22: Debian no-dsa for trixie, "Minor issue", still no fix in \
+any suite (Debian bug 1158108); the same three files link libsqlite3, the process \
+of `patchradar serve` maps it, and the source still has no FTS5, MATCH, ATTACH or \
+load_extension.
 """
-review_by = "2026-12-31"
+review_by = "2027-03-31"
