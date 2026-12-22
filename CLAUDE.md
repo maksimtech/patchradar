@@ -40,6 +40,37 @@ può usare l'interfaccia web è in `docs/nis2-compliance.md`, sezioni 2 e 3.
 - **Repository di terzi**: nessuna issue, PR o commento senza conferma esplicita
   del proprietario.
 
+## Piani di lavoro, verde e merge
+
+Vale per ogni piano in punti che il proprietario scrive, anche per quelli ancora
+da sviluppare.
+
+- **Un punto alla volta.** Alla fine di ogni punto ci si ferma e si porta il
+  rapporto del punto. Il punto successivo parte solo se **tutti** i precedenti
+  sono verdi e con un nuovo ok del proprietario.
+- **Verde vuol dire tutto questo:**
+  - la PR ha tutti i controlli verdi;
+  - prima di chiedere il merge si fanno tre controlli: la PR tocca solo i file
+    attesi, ogni commit risulta Verified su GitHub, e Security Posture ha girato
+    davvero sul commit di testa;
+  - il merge avviene solo dopo un "ok merge" esplicito del proprietario per
+    quella PR;
+  - dopo il merge, Security Posture è verde su `main`.
+- **"In corso", "saltato" e "not evaluated" non sono verde.** Se un controllo è
+  saltato apposta, si dice quale e perché.
+- **Unica eccezione: il rosso di `Tests (Python 3.16-dev)`.** Si accetta solo se
+  l'output coincide con un fallimento registrato come noto: oggi è
+  `module 'asyncio' has no attribute 'get_event_loop_policy'` di pytest-asyncio,
+  con nessun test che passa o fallisce e nessun altro errore. Vale fino alla
+  scadenza registrata, il 2027-05-04; dopo si ridecide.
+- **Repository senza Security Posture.** Se un piano riguarda un repository che
+  non ha Security Posture, lo si dice all'inizio del piano e si concorda un
+  controllo equivalente. Un controllo che non esiste non conta come verde.
+- **Se la CI è rossa**, non si rilancia alla cieca: si riportano il job fallito e
+  le ultime righe del suo log.
+- **Prima si verifica, poi si scrive.** Ogni affermazione di un rapporto si
+  controlla prima di scriverla.
+
 ## Comandi
 
 Come li esegue la CI (Quality e Tests). Su Windows il Python del venv è
@@ -59,12 +90,19 @@ uv lock --check            # con uv 0.12.18, la versione fissata in quality.yml
 
 ## Release
 
+**Tag e release solo al Patch Tuesday**, il prossimo è il 2027-01-12, e solo con
+l'ok esplicito del proprietario. Uniche eccezioni: i fix fuori ciclo `ANNO.N.y`,
+sempre con il suo ok.
+
 `scripts/bump_version.py` porta la versione (CalVer `YYYY.count[.fix]`, vedi
 `RELEASING.md`), fa girare la suite e mette il commit su `release/<versione>`; poi
 pubblica quel ramo e apre la PR con auto-merge. Dopo il merge, `git pull` e
 `scripts/release.py`, che non spinge nulla: verifica che `main` locale sia quello
 del remoto e crea la release GitHub su quel commit, con un tag senza `v` (per
-esempio `2026.46`). L'evento di release fa partire PyPI e l'immagine
+esempio `2026.46`). Eccezione a "niente merge senza ok merge": `bump_version.py`
+si lancia solo con l'ok esplicito di Massimo, e quell'ok vale anche per
+l'auto-merge di quella PR. Non vale per il tag né per la release, che richiedono
+un ok a parte. Fino alla chiusura dell'1.3, niente bump con auto-merge. L'evento di release fa partire PyPI e l'immagine
 `maksimtech/patchradar:2026.46`; poi Release Evidence (`sbom.yml`) allega SBOM e
 scansioni datate. Per una release già uscita:
 `gh workflow run sbom.yml -f tag=2026.46`.
