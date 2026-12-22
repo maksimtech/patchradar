@@ -58,11 +58,13 @@ jobs:
       # The tag reaches the shell through env, never pasted into the script, and
       # has to look like a release before anything uses it. OUT is set here and
       # not in the job's env: `runner` is not available there, and GitHub refused
-      # mailradar's whole file over it (tests/test_nis2_evidence.py).
+      # mailradar's whole file over it (tests/test_nis2_evidence.py). The pattern is
+      # RELEASE_TAG of scripts/calver.py; grep read it line by line, so a tag with a
+      # newline passed on its first line and wrote the rest to GITHUB_ENV.
       - name: Check the tag
         run: |
-          if ! printf '%s' "$TAG" | grep -Eq '^[0-9]{4}\.[0-9]+(\.[0-9]+)?$'; then
-            echo "::error::not a release tag: $TAG"
+          if [[ ! "$TAG" =~ ^[0-9]{4}\.[1-9][0-9]*(\.[1-9][0-9]*)?$ ]]; then
+            printf '::error::not a release tag: %q\n' "$TAG"
             exit 1
           fi
           {

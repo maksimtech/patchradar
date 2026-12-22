@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 PatchRadar — Automatic CalVer bump script
-Usage: python3 scripts/bump_version.py [patch|minor]
+Usage: python3 scripts/bump_version.py [--fix]
 """
 
 import re
@@ -9,9 +9,10 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
-from datetime import datetime
+from datetime import date
 from pathlib import Path
 
+from calver import is_release
 from console_encoding import enable_utf8_output
 
 # Same reason as in release.py: the banner and every result line below print a
@@ -44,6 +45,10 @@ def is_after(candidate: str, current: str) -> bool:
     return left + (0,) * (width - len(left)) > right + (0,) * (width - len(right))
 
 
+# The one generation that also had the YYYY.MONTH.PATCH form: 2026.8.2 to 2026.9.6.
+MONTH_GENERATION = 2026
+
+
 def parse_version(version: str) -> tuple[int, int, int]:
     """(generation, count, fix).
 
@@ -51,48 +56,48 @@ def parse_version(version: str) -> tuple[int, int, int]:
     to this one. The fix is a third segment for something urgent on top of a
     count that has already shipped — 2026.40.1 before 2026.41.
 
-    Three segments are ambiguous for one more cycle, because the old form was
-    YYYY.MONTH.PATCH and 2026.9.6 is September's sixth release rather than fix
-    six of baseline nine. The baseline is 40, so a middle segment of twelve or
-    less can only be a month. Whatever this decides, `is_after` is what
-    actually guarantees the answer.
+    Three segments are ambiguous in 2026 only. The form until September was
+    YYYY.MONTH.PATCH, and 2026.9.6 is September's sixth release rather than fix
+    six of baseline nine; the baseline is 40, so there a middle segment of twelve
+    or less can only be a month. From 2027 the count starts at one and 2027.3.1 is
+    a fix of 2027.3.
     """
+    if not is_release(version):
+        raise ValueError(f"Not a PatchRadar version (YEAR.N or YEAR.N.y): {version!r}")
     parts = version.split(".")
     if len(parts) == 2:
         return int(parts[0]), int(parts[1]), 0
-    if len(parts) == 3:
-        generation, middle, last = (int(part) for part in parts)
-        if middle <= 12:
-            return generation, last, 0
-        return generation, middle, last
-    raise ValueError(f"Cannot read a version out of: {version}")
+    generation, middle, last = (int(part) for part in parts)
+    if generation == MONTH_GENERATION and middle <= 12:
+        return generation, last, 0
+    return generation, middle, last
 
-def bump_version(current: str, fix: bool = False) -> str:
+
+def bump_version(current: str, today: date, fix: bool = False) -> str:
     """The next version — YYYY.COUNT, or YYYY.COUNT.FIX with fix=True.
 
-    A new year restarts the count at one. Otherwise the number goes up and
-    keeps going up until the result actually sorts after what is published:
-    coming off the old scheme the month occupied the second segment, so 2026.7
-    is *lower* than 2026.9.6, and a fix can never be .0 because PEP 440 reads
+    A fix stays on the release it corrects, whatever the year: a fix of 2026.50
+    made in January 2027 is 2026.50.1. It counts from one, because PEP 440 reads
     2026.40.0 and 2026.40 as one version.
+
+    Otherwise a new year restarts the count at one, and within a year the number
+    goes up until the result sorts after what is published: coming off the old
+    scheme the month occupied the second segment, so 2026.7 is *lower* than
+    2026.9.6. A clock behind the version is not a new year.
+
+    `today` is a parameter so that no test depends on the day it runs.
     """
-    now = datetime.now()
-    year, count, patch = parse_version(current)
+    year, count, _ = parse_version(current)
 
-    if year != now.year:
-        new_version = f"{now.year}.1"
-    elif fix:
-        patch += 1
-        while not is_after(f"{year}.{count}.{patch}", current):
-            patch += 1
-        new_version = f"{year}.{count}.{patch}"
-    else:
+    if fix:
+        generation, middle, *last = as_numbers(current)
+        return f"{generation}.{middle}.{(last[0] if last else 0) + 1}"
+    if today.year > year:
+        return f"{today.year}.1"
+    count += 1
+    while not is_after(f"{year}.{count}", current):
         count += 1
-        while not is_after(f"{year}.{count}", current):
-            count += 1
-        new_version = f"{year}.{count}"
-
-    return new_version
+    return f"{year}.{count}"
 
 def update_pyproject(old: str, new: str) -> None:
     content = PYPROJECT.read_text(encoding="utf-8")
@@ -232,12 +237,12 @@ def git_push(version: str, cwd: Path | None = None) -> None:
         print(f"ℹ️  Open a pull request from {branch} to main.")
     print("   Once it is merged: git pull, then python scripts/release.py")
 
-def main():
+def main(today: date | None = None) -> None:
     # --fix: a third segment on the count that already shipped, for something
     # urgent. Without it the count itself goes up, which is the ordinary case.
     fix = "--fix" in sys.argv
     current = get_current_version()
-    new = bump_version(current, fix=fix)
+    new = bump_version(current, today or date.today(), fix=fix)
 
     print("\n🛡️  PatchRadar Version Bump")
     print(f"   Current: {current}")

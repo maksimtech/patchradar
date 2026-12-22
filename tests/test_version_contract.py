@@ -21,8 +21,8 @@ below ten started again at ten rather than going backwards on PyPI.
 
 from __future__ import annotations
 
-import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -30,13 +30,17 @@ import pytest
 from patchradar import __version__ as VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from calver import is_release  # noqa: E402
+
 PACKAGE_DIR = "src/patchradar"
 CHANGELOG = ROOT / "CHANGELOG.md"
 
 # The generation, this Radar's count, and optionally a fix on top of it:
 # 2026.40, then 2026.40.1 for something urgent, then 2026.41 for the next
-# ordinary release. iOS 26 -> 26.1 -> 26.1.1, with the year in front.
-GENERATION_FORM = re.compile(r"^\d{4}\.[1-9]\d*(\.[1-9]\d*)?$")
+# ordinary release. iOS 26 -> 26.1 -> 26.1.1, with the year in front. The form
+# itself is in scripts/calver.py, `is_release`.
 
 # The one version that moved without the code moving, named so that it is an
 # exception and not a hole.
@@ -81,7 +85,7 @@ def test_the_version_carries_the_generation_and_nothing_else():
     """A version being prepared uses the year form. One that has not moved
     since the scheme changed is allowed to keep its old number — the form is
     required of the next release, not retroactively of history."""
-    if GENERATION_FORM.match(VERSION):
+    if is_release(VERSION):
         return
 
     tag = last_tag()

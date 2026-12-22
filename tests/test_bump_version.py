@@ -16,7 +16,7 @@ downgrade PyPI never lets anyone take back.
 from __future__ import annotations
 
 import sys
-from datetime import datetime
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -24,6 +24,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import bump_version as bump  # noqa: E402
+import calver  # noqa: E402
 
 
 class TestOrdering:
@@ -59,74 +60,80 @@ class TestParsing:
         assert bump.parse_version("2026.12.3") == (2026, 3, 0)
         assert bump.parse_version("2026.13.3") == (2026, 13, 3)
 
-    def test_something_that_is_not_a_version_says_so(self):
+    def test_the_month_is_only_in_2026(self):
+        """The old form was dropped in September 2026. In 2027 the count starts at
+        one, so 2027.3.1 is a fix of the third release, not March's first."""
+        assert bump.parse_version("2027.1") == (2027, 1, 0)
+        assert bump.parse_version("2027.3.1") == (2027, 3, 1)
+        assert bump.parse_version("2027.12.2") == (2027, 12, 2)
+
+    @pytest.mark.parametrize("text", ["2026", "2027.01", "2027.3.01", "2027.3.0", "v2027.1", "2027.1.1.1"])
+    def test_something_that_is_not_a_version_says_so(self, text):
         with pytest.raises(ValueError):
-            bump.parse_version("2026")
+            bump.parse_version(text)
+
+
+# The day is handed to bump_version, never read from the clock: with the real one,
+# six of these tests would have gone red on 2027-01-01 with the code unchanged.
+LAST_DAY = date(2026, 12, 31)
+FIRST_DAY = date(2027, 1, 1)
+PATCH_TUESDAY = date(2027, 1, 12)
+DAYS = [LAST_DAY, FIRST_DAY, PATCH_TUESDAY]
 
 
 class TestBumping:
-    def test_the_count_goes_up_within_a_generation(self):
-        assert bump.bump_version("2026.10") == "2026.11"
+    @pytest.mark.parametrize(
+        ("today", "expected"),
+        [(LAST_DAY, "2026.51"), (FIRST_DAY, "2027.1"), (PATCH_TUESDAY, "2027.1")],
+    )
+    def test_the_count_restarts_with_the_year(self, today, expected):
+        assert bump.bump_version("2026.50", today) == expected
+
+    @pytest.mark.parametrize(
+        ("current", "expected"),
+        [("2027.1", "2027.2"), ("2027.9", "2027.10"), ("2027.12", "2027.13"),
+         ("2027.3.1", "2027.4"), ("2027.12.1", "2027.13")],
+    )
+    @pytest.mark.parametrize("today", [FIRST_DAY, PATCH_TUESDAY])
+    def test_the_count_goes_up_within_a_generation(self, current, today, expected):
+        assert bump.bump_version(current, today) == expected
 
     def test_coming_off_the_old_scheme_never_goes_backwards(self):
         """The case that made this rewrite necessary. 2026.9.6 would have
         become 2026.7, which is lower than where it started."""
-        assert bump.bump_version("2026.9.6") == "2026.10"
-        assert bump.is_after(bump.bump_version("2026.9.6"), "2026.9.6")
-
-    def test_a_high_count_carries_over_untouched(self):
-        assert bump.bump_version("2026.09.33") == "2026.34"
+        assert bump.bump_version("2026.9.6", LAST_DAY) == "2026.10"
+        assert bump.bump_version("2026.9.33", LAST_DAY) == "2026.34"
 
     @pytest.mark.parametrize(
-        "current", ["2026.9.1", "2026.9.6", "2026.9.9", "2026.9.10", "2026.10"]
+        "current", ["2026.8.34", "2026.9.1", "2026.9.10", "2026.40", "2026.40.9", "2026.50", "2027.1", "2027.3.1"]
     )
-    def test_whatever_it_is_handed_the_answer_sorts_after_it(self, current):
-        """The property the loop exists for, rather than the five numbers it
-        happens to produce today."""
-        assert bump.is_after(bump.bump_version(current), current)
-
-    def test_a_new_year_restarts_the_count(self, monkeypatch):
-        """The generation is the year, so January is 1 again.
-
-        The clock is pinned rather than read: written against the real one,
-        this test says 2026 today and goes red on the first of January for a
-        reason that has nothing to do with the code.
-        """
-        class _Frozen(datetime):
-            @classmethod
-            def now(cls, tz=None):
-                return cls(2027, 1, 4)
-
-        monkeypatch.setattr(bump, "datetime", _Frozen)
-
-        assert bump.bump_version("2026.33") == "2027.1"
-        assert bump.is_after("2027.1", "2026.33")
+    @pytest.mark.parametrize("fix", [True, False])
+    @pytest.mark.parametrize("today", DAYS)
+    def test_whatever_it_is_handed_the_answer_is_a_version_that_sorts_after_it(self, current, today, fix):
+        """On every day, a clock behind the version included: 2027.1 on a machine
+        still in 2026 must not give 2026.1."""
+        new = bump.bump_version(current, today, fix=fix)
+        assert calver.is_release(new)
+        assert bump.is_after(new, current)
 
 
 class TestFixes:
     """The third segment: something urgent on a count that already shipped."""
 
-    def test_a_fix_starts_at_one(self):
-        assert bump.bump_version("2026.40", fix=True) == "2026.40.1"
-
-    def test_a_fix_never_spells_zero(self):
-        """PEP 440 strips it: 2026.40.0 *is* 2026.40, so PyPI would refuse the
-        upload as a duplicate of a version already there."""
-        assert not bump.bump_version("2026.40", fix=True).endswith(".0")
-
-    def test_a_fix_on_a_fix_goes_up(self):
-        assert bump.bump_version("2026.40.1", fix=True) == "2026.40.2"
+    @pytest.mark.parametrize("today", DAYS)
+    @pytest.mark.parametrize(
+        ("current", "expected"),
+        [("2026.50", "2026.50.1"), ("2026.50.1", "2026.50.2"), ("2026.40.9", "2026.40.10"),
+         ("2027.1", "2027.1.1"), ("2027.3", "2027.3.1"), ("2027.3.1", "2027.3.2"), ("2027.12.1", "2027.12.2")],
+    )
+    def test_a_fix_stays_on_the_release_it_corrects(self, current, today, expected):
+        """Whatever the year: a fix of 2026.50 made in January 2027 is 2026.50.1. It
+        holds the correction and nothing else, so it is not the first of 2027."""
+        assert bump.bump_version(current, today, fix=True) == expected
 
     def test_an_ordinary_release_leaves_the_fixes_behind(self):
         """2026.40.2 is followed by 2026.41, not by 2026.41.2."""
-        assert bump.bump_version("2026.40.2") == "2026.41"
-
-    @pytest.mark.parametrize(
-        "current", ["2026.40", "2026.40.1", "2026.40.9", "2026.41"]
-    )
-    @pytest.mark.parametrize("fix", [True, False])
-    def test_whichever_level_moves_the_answer_sorts_after(self, current, fix):
-        assert bump.is_after(bump.bump_version(current, fix=fix), current)
+        assert bump.bump_version("2026.40.2", LAST_DAY) == "2026.41"
 
 
 class TestTheSuiteGate:
@@ -202,7 +209,7 @@ class TestTheSuiteGate:
         calls = self._driven(monkeypatch, suite_passes=False)
 
         with pytest.raises(SystemExit) as exit_code:
-            bump.main()
+            bump.main(LAST_DAY)
 
         assert exit_code.value.code == 1
         assert "commit" not in calls, "it committed a version its suite refuses"
@@ -214,7 +221,7 @@ class TestTheSuiteGate:
     def test_main_commits_when_the_suite_passes(self, monkeypatch):
         calls = self._driven(monkeypatch, suite_passes=True)
 
-        bump.main()
+        bump.main(LAST_DAY)
 
         assert calls == ["pyproject", "init", "lock", "commit"]
 

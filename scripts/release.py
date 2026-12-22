@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from calver import is_release
 from console_encoding import enable_utf8_output
 
 # Before the first print, not inside main(): the banner below carries an emoji
@@ -127,6 +128,8 @@ def push_signed_tag(version: str, sha: str, cwd: Path = REPO_ROOT) -> None:
 
 def main():
     version = get_current_version()
+    if not is_release(version):
+        raise SystemExit(f"Not a PatchRadar version (YEAR.N or YEAR.N.y): {version!r}")
     # Fail before anything is created if the entry is missing.
     notes = extract_release_notes(version)
 

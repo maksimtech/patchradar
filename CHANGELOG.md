@@ -34,6 +34,9 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Fixed
 
+- **Version numbers survive the turn of the year.** `2027.1` follows `2026.50`, and a fix of `2026.50`
+  made in 2027 is `2026.50.1`. One rule, `scripts/calver.py`, now refuses `2027.01`, `2027.3.01` and
+  `2027.3.0`, which PyPI would have published under another number than the tag.
 - **Renovate moves the Scout binary's commit and tag with docker/scout-action, in the same pull
   request.** The github-actions manager updates only the `uses: docker/scout-action@<sha> # vX.Y.Z`
   line; the commit and tag that `.github/scripts/fetch_scout_binary.sh` is called with, one step

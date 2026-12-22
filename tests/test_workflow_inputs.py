@@ -18,14 +18,16 @@ workflow:
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 import yaml
 
-WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-# This Radar's release tags, spelled as the check in the workflows spells it.
-RELEASE_TAG = r"^[0-9]+(\.[0-9]+)+$"
+from calver import RELEASE_TAG  # noqa: E402
+
+WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 
 
 def _workflows():
