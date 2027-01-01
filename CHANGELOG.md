@@ -69,6 +69,8 @@ what has already shipped, and for nothing else. See `RELEASING.md`.
 
 ### Security
 
+- **SQLite FTS5 CVE-2026-159452 is accepted: patchradar asks SQLite for no FTS5.** Debian has no fix in trixie.
+  The entry names no scanner, so it covers both Docker Scout and Trivy. Review by 2027-03-31.
 - **glibc CVE-2026-146838 is accepted: no locale in the image uses CP1255 or CP1258.** Trivy
   reported it on 2026-12-22 against libc6 and libc-bin 2.41-12+deb13u6: glibc sets MB_CUR_MAX to 1
   for CP1255, the charset of the yi_US locale, and a buffer sized with it can overflow. Debian marks
